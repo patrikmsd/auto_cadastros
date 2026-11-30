@@ -100,7 +100,8 @@
       if (!el) continue;
       const v = visualDe(el);
       // sugestão que alguém já pôs no campo: confere (verde); outro valor no campo: diverge
-      if (c.status === "sugerido" && !(c.nome in preenchidos)) c._vivo = vazio(el) ? null : bate(el, c) ? "ok" : "diverge";
+      // outro_valor: o servidor diz que outro valor não é erro (ex.: outro dia de vencimento = conferir, não diverge)
+      if (c.status === "sugerido" && !(c.nome in preenchidos)) c._vivo = vazio(el) ? null : bate(el, c) ? "ok" : (c.outro_valor || "diverge");
       const estado = estadoDe(c);
       const caixa = v.closest(".form-group, [class*='col-']") || v.parentElement;
       let selo = caixa.querySelector(`:scope > .asx-selo[data-campo="${c.nome}"]`);

@@ -63,6 +63,33 @@ em `robo/custo_ia.py` (marcado como não confirmado: conferir na fatura).
 
 ## Histórico de mudanças
 
+### 2026-11-27 · feedback da Barbara (26 casos) corrigido (extensão 0.15.0)
+
+Diagnóstico e plano: `docs/diagnostico-feedback-barbara.md`. Regressão: `python -m robo.testar_feedback` (36 testes, sem IA).
+- Marca: `_so_letras` tira acento (Citroën = CITROEN); `mesma_marca` com apelidos (MMC = Mitsubishi, VW, GM, M.BENZ, I/).
+- Modelo: igual ao nome da FIPE e à versão da IA → confere, mesmo com a FIPE em dúvida por outro motivo (ano pelo chassi).
+- Ano modelo: diferença lida pela IA ou só pelo chassi vira "conferir". FIPE: chassi com 1 ano de diferença, ou com o CRLV
+  trazendo o ano do card, é ALERTA (não DIVERGENTE).
+- Telefone (regra da Barbara): informado pelo consultor = confere; só número de enfeite (900000000, (00) 00000-0000) diverge.
+  Celular 2 continua com a regra interna "tudo 0". E-mail (`problema_email`): espaço, acento, sem @, final errado (gmail.con).
+- Vencimento: referência é a data de criação do card (`regras.data_do_card`), não o dia da análise. Planilha que acabou
+  (ANCORE termina em 22/10/2026) segue o padrão mensal dela com aviso "deduzido · atualize a planilha" (19/11 → 25/12).
+  Sugestão sai mesmo sem CRLV. Na extensão, outro dia escolhido fica laranja (`outro_valor`), não vermelho.
+- Placa, chassi e renavam SEMPRE na tela (`conferir_placa_chassi_renavam`): OCR do documento + IA lendo o CRLV (chassi e
+  renavam no schema, `VERSAO_DOCS` 4). Só caracteres parecidos (RQW7193 × ROW7I93) → conferir, não diverge. Renavam com zeros
+  à esquerda. Nota fiscal (zero km) não vale para placa/renavam: o "RENAVAM" dela é o código do modelo.
+- Placa física antiga nas fotos (FGS6056) × card/CRLV Mercosul (FGS6A56) → diverge "a placa física precisa ser trocada".
+- RG: tipo `rg` na leitura dos documentos (associado manda identidade no lugar da CNH); campo RG confere com CPF ou RG lido.
+- Nome: prompt pede o nome letra por letra; contraprova OCR pela sequência inteira (`validar_docs.nome_no_ocr`): o "DE"
+  inventado não é mais "confirmado", e vale o nome impresso.
+- Fotos (`analisar_fotos.PERGUNTA`): `km_total` número, vidros `abertos`, `placa_padrao`, `chassi_completo`, tipo de dano
+  (quebrado/faltando peça = grave). Km só vira sugestão se for número claro (`km_numero`); texto livre vira "conferir".
+- Chassi gravado lido pela IA: **não confiável** (27/11: errou 3 de 3 fotos reais, inclusive "incompleto" em foto nítida).
+  Só confirma quando bate com o card; o resto vai para `incertezas`, sem mudar o campo.
+- Testado no PowerCRM real (só leitura): 21 cards do feedback reanalisados no assistente local, verificados caso a caso e
+  com prints da extensão (`robo/saida/prints-feedback-barbara-20261127/`). O RQC6C25 (nome) foi pulado: hoje tem tag PAMMELA.
+- Fora do escopo até a Barbara responder: veículo em oficina, brindes/mensalidade, redução de cota.
+
 ### 2026-11-24 · card criado há mais de um mês dava "nenhum card encontrado"
 
 - O `8DJZV8MbDd` (JOG4B51, tag BARBARA, em "Vendas concretizadas") foi pedido 8 vezes e sempre deu "nenhum card

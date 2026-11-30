@@ -117,8 +117,14 @@ def ocr_documentos(pasta_card, pasta_fotos):
         conf = {}
         for chave, valor_card in card.items():
             lidos = [v.replace("-", "") for v in achados.get(chave, [])]
+            if chave == "renavam":  # renavam antigo tem 9 dígitos: "062074440" = "00062074440"
+                lidos = [v for v in lidos if v.zfill(11) == valor_card.zfill(11)] or lidos
+                lidos = [valor_card if v.zfill(11) == valor_card.zfill(11) else v for v in lidos]
             if lidos:
-                conf[chave] = "OK" if valor_card in lidos else f"DIVERGENTE (card {valor_card} × foto {', '.join(lidos)})"
+                parecido = next((v for v in lidos if incertezas.iguais_parecidos(v, valor_card)), None)
+                conf[chave] = ("OK" if valor_card in lidos else
+                               f"PARECIDO (card {valor_card} × foto {parecido}: só caracteres parecidos, provável erro de leitura)"
+                               if parecido else f"DIVERGENTE (card {valor_card} × foto {', '.join(lidos)})")
         # o OCR às vezes separa "CHASSI" de "REMARCADO" em linhas diferentes
         remarcado = sorted(set(re.findall(r"(CHASSI|MOTOR)\W*REMARCADO", juntos))) or (["CHASSI/MOTOR"] if "REMARCADO" in juntos else [])
         if remarcado:
@@ -201,10 +207,11 @@ def propor_preenchimento(card, pasta_card, ocr):
         elif re.search(r"\bMEC|\bMANUAL", nome):
             propostas.append(("vhclShft", "Câmbio", "Selecione", "Manual", "nome do modelo na FIPE"))
     if campos.get("vhclExprtnDay") in ("", "Selecione"):
-        liberado = regras.vencimento_liberado(card.get("cooperativa", ""))
+        liberado = regras.vencimento_liberado(card.get("cooperativa", ""), regras.data_do_card(card))
         if liberado:
             propostas.append(("vhclExprtnDay", "Dia de Vencimento", "", liberado[0],
-                              f"planilha VENCIMENTOS ({card['cooperativa']}): liberação desde {liberado[2]:%d/%m/%Y} → 1º boleto {liberado[1]}"))
+                              f"planilha VENCIMENTOS ({card['cooperativa']}): liberação desde {liberado[2]:%d/%m/%Y} → 1º boleto {liberado[1]}"
+                              + (f" · {liberado[3]}" if len(liberado) > 3 else "")))
         else:
             faltas.append(f"Dia de vencimento: associação '{card.get('cooperativa')}' não está na planilha de vencimentos")
     return [("Cotações", *x) for x in propostas], faltas

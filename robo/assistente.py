@@ -48,19 +48,23 @@ PERGUNTA_DOCS = """Cadastro de proteção veicular. Você recebe {n} imagens, ne
 {ordem}
 Para CADA imagem diga o que ela realmente mostra e só leia campos de documento que estejam de fato na imagem. NÃO invente:
 o que não estiver legível na própria imagem fica "". Uma foto de carro não é CNH, nem CRLV, nem comprovante.
-Responda só JSON: {"imagens": [{"n": 1, "tipo": "cnh|crlv|comprovante|selfie_com_pessoa|veiculo|outro", "legivel": true,
+Responda só JSON: {"imagens": [{"n": 1, "tipo": "cnh|rg|crlv|comprovante|selfie_com_pessoa|veiculo|outro", "legivel": true,
   "cnh": {"nome_completo": "", "cpf": "", "rg": "", "orgao_expedidor": "", "data_emissao": "", "data_nascimento": "", "validade": "",
           "primeira_habilitacao": "", "registro": "", "categoria": ""},
-  "crlv": {"placa": "", "marca": "", "modelo": "", "ano_fabricacao": "", "ano_modelo": "", "cor": "", "especie_tipo": "",
+  "rg": {"nome_completo": "", "cpf": "", "rg": "", "orgao_expedidor": "", "data_emissao": "", "data_nascimento": ""},
+  "crlv": {"placa": "", "chassi": "", "renavam": "", "marca": "", "modelo": "", "ano_fabricacao": "", "ano_modelo": "", "cor": "", "especie_tipo": "",
            "municipio": "", "uf": "", "combustivel": ""},
   "comprovante": {"nome_titular": "", "logradouro": "", "numero": "", "bairro": "", "cidade": "", "uf": "", "cep": ""},
   "pessoa_visivel": false, "sexo_aparente": "masculino|feminino|nao_da_para_saber", "telefones": [""]}],
  "observacao": ""}
-Preencha "cnh" só se tipo = cnh, "crlv" só se tipo = crlv, "comprovante" só se tipo = comprovante (senão deixe {}).
+Preencha "cnh" só se tipo = cnh, "rg" só se tipo = rg (carteira de identidade/RG, que não é CNH), "crlv" só se tipo = crlv, "comprovante" só se tipo = comprovante (senão deixe {}).
 "pessoa_visivel": true só se há o rosto de uma pessoa na imagem; "sexo_aparente" só nesse caso (senão "nao_da_para_saber").
+Nome: copie EXATAMENTE como está impresso, letra por letra. Não acrescente nem tire preposições (DE, DA, DO, DOS, DAS)
+e não corrija a grafia: se no documento está "JOSE JOAO ALBUQUERQUE", responda isso, sem "DE".
+Chassi com os 17 caracteres como impressos; renavam só os dígitos (com os zeros à esquerda).
 Datas em dd/mm/aaaa. Categoria: só as letras do campo 9 CAT (ex.: AB). Órgão expedidor como "SSP GO"."""
 
-VERSAO_DOCS = 3  # muda quando a pergunta muda: o cache antigo é refeito
+VERSAO_DOCS = 4  # muda quando a pergunta muda: o cache antigo é refeito
 DOCUMENTOS = re.compile(r"documento|cnh|crlv|comprovante|selfie|anexo", re.I)
 NAO_DOCUMENTO = re.compile(r"chassi|assinatura|autoriza", re.I)
 # tipo do veículo (CRLV/fotos) → opção do CRM
@@ -136,6 +140,11 @@ def escolher_documentos(bruto, card, atuais):
         return not (cpf_card and so_digitos(cnh.get("cpf")) == cpf_card) and len(nome & nome_card) < 2 and bool(nome_card) and nome_card <= nome
 
     cnhs = [i for i in itens if i.get("tipo") == "cnh" and any((i.get("cnh") or {}).values())]
+    rgs = [i for i in itens if i.get("tipo") == "rg" and any((i.get("rg") or {}).values())]
+    saida["rgs_lidos"] = [re.sub(r"\D", "", str((i.get(i["tipo"]) or {}).get("rg") or "")) for i in cnhs + rgs]
+    if not cnhs and rgs:  # o associado mandou RG (identidade) em vez de CNH: nome, CPF, RG e datas saem dele
+        cnhs = [{**i, "cnh": i["rg"]} for i in rgs]
+        saida["identidade"] = "RG"
     if cnhs:
         cnhs.sort(key=lambda i: (bool(da_pessoa(i["cnh"])), "corret" in i["rotulo"].lower(), bool(i.get("legivel"))), reverse=True)
         saida["cnh"], fotos["CNH do associado"] = cnhs[0]["cnh"], cnhs[0]["rotulo"]
@@ -186,10 +195,200 @@ def _palavras(t):
 
 
 def _so_letras(t):
-    return re.sub(r"\W", "", str(t or "")).upper()
+    # sem acento: "Citroën" = "CITROEN" (antes o Ë ficava e a marca dava divergente)
+    return re.sub(r"\W", "", regras.sem_acento(str(t or "")))
+
+
+# marca escrita de outro jeito no CRLV/FIPE → nome no CRM. Ex.: CRLV "MMC/L200" = Mitsubishi; CRM "VW - VolksWagen"
+MARCAS = {"MMC": "MITSUBISHI", "VW": "VOLKSWAGEN", "VOLKS": "VOLKSWAGEN", "GM": "CHEVROLET", "CHEV": "CHEVROLET",
+          "MB": "MERCEDES", "MBENZ": "MERCEDES", "BENZ": "MERCEDES", "LR": "LANDROVER", "LAND": "LANDROVER",
+          "ROVER": "LANDROVER", "HYUNDAI": "HYUNDAI", "CAOA": "", "IMP": "", "I": ""}
+
+
+def marcas(t):
+    """Nomes de marca de um texto, já traduzidos: "I/MMC" → {MITSUBISHI}; "VW - VolksWagen" → {VOLKSWAGEN}."""
+    texto = regras.sem_acento(str(t or "")).replace(".", "")  # "M.BENZ" → "MBENZ"
+    return {MARCAS.get(p, p) for p in re.split(r"[^A-Z0-9]+", texto) if p} - {""}
+
+
+def mesma_marca(a, b):
+    ma, mb = marcas(a), marcas(b)
+    return bool(ma & mb) or _so_letras(a) in _so_letras(b) or _so_letras(b) in _so_letras(a)
+
+
+# ---------------- telefone e e-mail: o consultor informa (não aparece em documento) ----------------
+
+def fone_de_enfeite(numero):
+    """Telefone que não é de verdade: (00) 00000-0000, 900000000, 99999-9999, DDD 00, número curto."""
+    d = re.sub(r"\D", "", str(numero or ""))
+    if not d:
+        return False
+    local = d[2:] if len(d) in (10, 11) else d
+    return (len(d) not in (10, 11) or d.startswith("0") or len(set(local)) <= 1 or len(set(local[1:])) <= 1
+            or local.lstrip("9").strip("0") == "")
+
+
+DOMINIOS_EMAIL = {"gmail.com", "hotmail.com", "hotmail.com.br", "outlook.com", "outlook.com.br", "live.com", "msn.com",
+                  "yahoo.com", "yahoo.com.br", "icloud.com", "me.com", "bol.com.br", "uol.com.br", "terra.com.br",
+                  "ig.com.br", "globo.com", "globomail.com", "r7.com", "protonmail.com", "proton.me", "zipmail.com.br"}
+
+
+def problema_email(email):
+    """(problema, sugestão). problema "" = formato certo. Regras da Barbara: acento, espaço, falta de @, final do e-mail."""
+    import difflib
+    import unicodedata
+
+    e = str(email or "")
+    if not e.strip():
+        return "e-mail vazio", ""
+    limpo = unicodedata.normalize("NFKD", e).encode("ascii", "ignore").decode().replace(" ", "").lower()
+    if " " in e:
+        return "o e-mail tem espaço", limpo
+    if limpo != e.lower():
+        return "o e-mail tem acento ou cedilha", limpo
+    if e.count("@") != 1:
+        return ("falta o @" if "@" not in e else "tem mais de um @"), ""
+    usuario, dominio = e.lower().split("@")
+    if not usuario or not re.fullmatch(r"[a-z0-9._%+\-]+", usuario) or usuario[0] == "." or usuario[-1] == ".":
+        return "a parte antes do @ tem caractere inválido", ""
+    if not re.fullmatch(r"[a-z0-9\-]+(\.[a-z0-9\-]+)+", dominio):
+        return f"o final do e-mail ('@{dominio}') está incompleto", ""
+    if dominio in DOMINIOS_EMAIL:
+        return "", ""
+    parecido = difflib.get_close_matches(dominio, DOMINIOS_EMAIL, 1, 0.8)
+    if parecido:
+        return f"'@{dominio}' parece erro de digitação de '@{parecido[0]}'", f"{usuario}@{parecido[0]}"
+    return "conferir", ""  # domínio que não é dos comuns (pode ser de empresa): só olhar
 
 
 # ---------------- resultado campo a campo ----------------
+
+DOC_VEICULO = re.compile(r"documento do ve|crlv", re.I)
+NOTA_FISCAL = re.compile(r"DANFE|NOTAFISCAL|NFENT|DTFAT|CALCULODOISSQN|CALCULODOICMS")  # texto do OCR sem espaços
+PLACA_ANTIGA, PLACA_MERCOSUL = re.compile(r"[A-Z]{3}\d{4}"), re.compile(r"[A-Z]{3}\d[A-Z]\d{2}")
+
+
+def placa_mercosul(p):
+    """Placa antiga → a mesma placa no padrão Mercosul (o 2º número vira letra: 0=A ... 9=J). ROW7893 → ROW7I93."""
+    p = _so_letras(p)
+    return p[:4] + "ABCDEFGHIJ"[int(p[4])] + p[5:] if PLACA_ANTIGA.fullmatch(p) else p
+
+
+def _chassi_lido(analise):
+    """Só a sequência com cara de chassi: a IA às vezes junta comentário ("9BW... (alguns caracteres não estão nítidos)")."""
+    import unicodedata
+
+    texto = unicodedata.normalize("NFKD", str(analise.get("chassi_visivel") or "")).encode("ascii", "ignore").decode()
+    # chassi vem em maiúsculas (às vezes em grupos: "9BW DH6BZ XT4030683"); o comentário da IA vem em minúsculas
+    grupos = [g.replace(" ", "") for g in re.findall(r"[A-Z0-9]+(?: [A-Z0-9]+)*", texto)]
+    return max((g for g in grupos if len(g) >= 6), key=len, default="")
+
+
+def _renavam(t):
+    d = re.sub(r"\D", "", str(t or ""))
+    return d.zfill(11) if d else ""  # "062074440" = "00062074440" (renavam antigo tem 9 dígitos)
+
+
+def conferir_placa_chassi_renavam(pasta_card, ocr, docs, fotos_ia, atuais, feitos, novo, campos, avisos, placa_card):
+    from .incertezas import renavam_valido
+
+    crlv_ia = (docs or {}).get("crlv") or {}
+    rot_crlv = fotos_ia.get("CRLV do veículo")
+    vistas = _ler_json(pasta_card / "analise_fotos.json").get("fotos") or {}
+    norm = {"placa": _so_letras, "chassi": _so_letras, "renavam": _renavam}
+    fotos_chassi = {rot: x for rot, x in vistas.items() if rot.startswith("Número do chassi") and "erro" not in x}
+
+    # nota fiscal (zero km) no espaço do documento: o "RENAVAM.: 41900" dela é o código do MODELO, não o renavam do
+    # veículo, e ela não tem placa (UUP4G67). Só o chassi vale dela
+    notas = {rot for rot, d in ocr.items() if NOTA_FISCAL.search(re.sub(r"\W", "", " ".join(d.get("texto") or []).upper()))}
+    for chave, (nome, rotulo) in CRLV_CAMPO.items():
+        if nome in feitos:
+            continue
+        n = norm[chave]
+        fontes = [(v.replace("-", ""), f"{rot} (OCR local)") for rot, d in ocr.items()
+                  if (d.get("crlv") or DOC_VEICULO.search(rot) or rot == rot_crlv) and (chave == "chassi" or rot not in notas)
+                  for v in d["achados"].get(chave, [])]
+        atual_bruto = "" if atuais.get(nome) in VAZIOS else atuais.get(nome)
+        if crlv_ia.get(chave) and rot_crlv and (chave == "chassi" or rot_crlv not in notas):
+            fontes.append((crlv_ia[chave], f"{rot_crlv} (IA {gpt.MODELO})"))
+        if chave == "chassi":
+            fontes += [(v, f"{rot} (OCR local)") for rot, d in ocr.items() if rot.startswith("Número do chassi")
+                       for v in d["achados"].get("chassi", [])]
+            # IA na foto do chassi gravado: só confirma (igual ao card); nunca vira divergência nem sugestão (não é confiável)
+            fontes += [(_chassi_lido(x), f"{rot} (IA)") for rot, x in fotos_chassi.items()
+                       if atual_bruto and _chassi_lido(x) == _so_letras(atual_bruto)]
+        fontes = [(n(v), f) for v, f in fontes if n(v)]
+        atual = "" if atuais.get(nome) in VAZIOS else atuais.get(nome)
+        iguais = sorted({f for v, f in fontes if v == n(atual)})
+        parecidos = [(v, f) for v, f in fontes if v != n(atual) and incertezas.iguais_parecidos(v, n(atual))]
+        nota = []
+        if chave == "renavam" and atual and not renavam_valido(n(atual)):
+            nota.append(f"o renavam do card ({atual}) não fecha o dígito verificador")
+        if not atual:
+            if fontes:
+                novo("Cotações", nome, rotulo, fontes[0][0], fontes[0][1], "sugerido", "card vazio")
+            else:
+                novo("Cotações", nome, rotulo, "não encontrado", "documento do veículo", "conferir",
+                     "card vazio e nenhum documento enviado mostrou esse número", pode=False)
+        elif iguais:
+            novo("Cotações", nome, rotulo, atual, " + ".join(iguais), "ok", " · ".join(nota))
+        elif parecidos:
+            v, f = parecidos[0]
+            novo("Cotações", nome, rotulo, v, f, "conferir", " · ".join(nota + [
+                f"o documento leu {v}, que difere do card ({atual}) só em caracteres parecidos (O/0, I/1, Q/0...): "
+                "provável erro de leitura, confira na foto"]), pode=False)
+            incertezas.anotar(placa_card, rotulo, v, f"difere do card ({atual}) só em caracteres parecidos", f)
+        elif fontes:
+            v, f = fontes[0]
+            novo("Cotações", nome, rotulo, v, f, "diverge", " · ".join(nota + [f"o documento diz {v}; no card: {atual}"]), pode=False)
+        else:
+            motivo = ("o documento do veículo é nota fiscal (zero km): ela não traz " + ("placa" if chave == "placa" else
+                      "o renavam do veículo (o RENAVAM da nota é o código do modelo)") + "; confira no CRLV" if notas and chave != "chassi"
+                      else "nenhum documento enviado mostrou esse número legível: confira na foto")
+            novo("Cotações", nome, rotulo, "não encontrado", "documento do veículo", "conferir", " · ".join(nota + [motivo]), pode=False)
+        feitos.add(nome)
+        _ajustar(campos[-1], chave, atual, fotos_chassi, vistas, avisos, placa_card, ocr)
+
+
+def _ajustar(campo, chave, atual, fotos_chassi, vistas, avisos, placa_card, ocr=None):
+    """Depois do campo criado: foto do chassi (só registro de incerteza) e placa física no padrão antigo."""
+    if chave == "chassi":
+        for rot, x in fotos_chassi.items():
+            # o OCR local leu nessa foto um chassi igual ao do card (ou só com caracteres parecidos): a foto está boa;
+            # a IA erra chassi gravado (ROP8F19: foto nítida e inteira, a IA leu "9BWAC5B?8P008796" e disse incompleta)
+            pelo_ocr = [c for c in ((ocr or {}).get(rot) or {}).get("achados", {}).get("chassi", [])
+                        if atual and (c == _so_letras(atual) or incertezas.iguais_parecidos(c, _so_letras(atual)))]
+            if pelo_ocr:
+                continue
+            # a IA lendo chassi gravado ainda não é confiável (27/11: nas 3 fotos reais conferidas ela errou as 3, inclusive
+            # dizendo "incompleto" em foto inteira e nítida): só vai para o registro de incertezas, não muda o campo
+            visivel = _chassi_lido(x)
+            if x.get("chassi_completo") is False or 0 < len(visivel) < 17:
+                incertezas.anotar(placa_card, "Chassi (foto)", visivel, "a IA achou a foto do chassi incompleta (não confirmado)", rot)
+            elif len(visivel) == 17 and atual and visivel != _so_letras(atual) and not incertezas.iguais_parecidos(visivel, _so_letras(atual)):
+                incertezas.anotar(placa_card, "Chassi (foto)", visivel, f"a IA leu diferente do card {atual} (não confirmado)", rot)
+    if chave == "placa" and atual and PLACA_MERCOSUL.fullmatch(_so_letras(atual)):
+        for rot, x in vistas.items():
+            v = x.get("veiculo") or {}
+            lida = _so_letras(v.get("placa_visivel"))
+            if "erro" in x or not lida or rot.startswith(("Documento", "Anexo")):
+                continue
+            # certeza: os caracteres lidos são do formato antigo (LLL9999) e convertidos dão a placa do card
+            if PLACA_ANTIGA.fullmatch(lida) and placa_mercosul(lida) == _so_letras(atual):
+                motivo = (f"o veículo ainda está com a placa no padrão antigo ({lida}, foto '{rot}') e o card/CRLV é Mercosul "
+                          f"({atual}): a placa física precisa ser trocada")
+                avisos.append(motivo)
+                campo.update(status="diverge", pode_preencher=False, nota=" · ".join(filter(None, [campo["nota"], motivo])))
+                break
+            # a IA disse "padrão antigo" mas leu os caracteres no formato Mercosul: ela se contradiz, só olhar
+            if v.get("placa_padrao") == "antiga" and incertezas.iguais_parecidos(placa_mercosul(lida), _so_letras(atual)):
+                motivo = (f"na foto '{rot}' a IA achou a placa com cara de padrão antigo (cinza), mas leu {lida}: "
+                          "confira se a placa física já é Mercosul")
+                avisos.append(motivo)
+                campo.update(status="conferir" if campo["status"] == "ok" else campo["status"], pode_preencher=False,
+                             nota=" · ".join(filter(None, [campo["nota"], motivo])))
+                incertezas.anotar(placa_card, "Placa física (foto)", lida, "IA: padrão antigo × caracteres Mercosul", rot)
+                break
 
 def montar(pasta_card, r, codigo, segundos=None, custo=None):
     """Junta conferência + propostas de preenchimento num resultado por campo da tela (o que a extensão mostra)."""
@@ -296,8 +495,14 @@ def montar(pasta_card, r, codigo, segundos=None, custo=None):
                 igual=lambda a, b: so_digitos(a) == so_digitos(b), nota_dif="o CPF do card é diferente do CPF da CNH" + nota_cnh, dif=dif_cnh)
         digitos = lambda a, b: so_digitos(a) == so_digitos(b)
         contem = lambda a, b: _so_letras(a).startswith(_so_letras(b)) or _so_letras(b).startswith(_so_letras(a))
+        # RG: o padrão novo é pôr o CPF; card com o número do RG (lido na CNH ou no RG enviado) também confere
+        rgs = {x for x in [cpf, so_digitos(cnh.get("rg")), *(docs.get("rgs_lidos") or [])] if x}
+        rg_ok = lambda a, b: so_digitos(a) == so_digitos(b) or so_digitos(a) in rgs
+        if docs.get("identidade") == "RG":
+            avisos.append("o associado enviou RG (identidade) em vez de CNH: nome, CPF, RG e datas foram lidos do RG; "
+                          "registro, validade e categoria da CNH não existem nele")
         for nome, rotulo, achado, igual in (
-                ("clntRG", "RG", cpf or so_digitos(cnh.get("rg")), digitos),  # RG não é mais usado: padrão é o CPF
+                ("clntRG", "RG", cpf or so_digitos(cnh.get("rg")), rg_ok),  # RG não é mais usado: padrão é o CPF
                 ("clntExpdt", "Órgão Expedidor", (cnh.get("orgao_expedidor") or "").upper(), contem),
                 ("clntExpdtDate", "Data Expedição", cnh.get("data_emissao"), digitos),
                 ("clntCNH", "CNH (nº registro)", so_digitos(cnh.get("registro")), digitos),
@@ -319,15 +524,35 @@ def montar(pasta_card, r, codigo, segundos=None, custo=None):
         fones += [(m, "OCR dos documentos") for m in re.findall(r"\d{10,11}", re.sub(r"[\s().-]", "", textos))]
         celular = so_digitos(atuais.get("clntPhoneMobile1"))
         if "clntPhoneMobile1" not in feitos:
+            # regra da Barbara: o telefone não aparece em documento, quem informa é o consultor. Só é divergente se for
+            # número de enfeite (900000000, (00) 00000-0000...): aí é preciso pedir outro
             achado = next(((n, doc) for n, doc in fones if celular and len(n) >= 8 and (n.endswith(celular[-8:]))), None)
-            if celular and achado:
-                novo("Contato", "clntPhoneMobile1", "Telefone celular", atuais["clntPhoneMobile1"], f"{achado[1]} (IA/OCR)", "ok")
+            if celular and fone_de_enfeite(celular):
+                novo("Contato", "clntPhoneMobile1", "Telefone celular", "número de enfeite", "regra: telefone informado pelo consultor",
+                     "diverge", f"o número do card ({atuais['clntPhoneMobile1']}) não é um telefone de verdade: peça o número ao consultor")
             elif celular:
-                novo("Contato", "clntPhoneMobile1", "Telefone celular", "não encontrado em nenhum documento", "CNH, CRLV e comprovante",
-                     "conferir", "o número do card não aparece em nenhum documento enviado")
+                novo("Contato", "clntPhoneMobile1", "Telefone celular", atuais["clntPhoneMobile1"],
+                     f"{achado[1]} (IA/OCR)" if achado else "informado pelo consultor (telefone não aparece em documento)", "ok")
             elif fones:
                 novo("Contato", "clntPhoneMobile1", "Telefone celular", fones[0][0], f"{fones[0][1]} (IA/OCR)", "sugerido")
+            else:
+                novo("Contato", "clntPhoneMobile1", "Telefone celular", "não encontrado", "informado pelo consultor", "conferir",
+                     "celular vazio no card: peça o número ao consultor")
             feitos.add("clntPhoneMobile1")
+        if "clntEmail" not in feitos:
+            problema, correto = problema_email(atuais.get("clntEmail"))
+            email = atuais.get("clntEmail") or ""
+            if problema == "":
+                novo("Contato", "clntEmail", "E-mail", email, "conferência do formato (e-mail não aparece em documento)", "ok")
+            elif problema == "conferir":
+                novo("Contato", "clntEmail", "E-mail", email, "conferência do formato", "conferir",
+                     "o final do e-mail não é dos comuns (gmail, hotmail, outlook...): confira se está certo")
+            else:
+                novo("Contato", "clntEmail", "E-mail", correto or problema, "conferência do formato",
+                     "conferir" if problema == "e-mail vazio" else "diverge",
+                     f"{problema}" + (f": o certo seria {correto}" if correto else "") + " · peça a correção ao consultor",
+                     pode=False, atual=email)
+            feitos.add("clntEmail")
         f_comp = fonte("comprovante de endereço")
         sem_comp = sem("comprovante de endereço") or "não encontrado no comprovante"
         # endereço do comprovante: "..."/"0"/"S/N" no card vira sugestão; diferente → conferir com "usar o do documento"
@@ -355,20 +580,33 @@ def montar(pasta_card, r, codigo, segundos=None, custo=None):
         oficial = (r.get("fipe") or {}).get("oficial") or {}
         marca_doc = crlv_ia.get("marca") or oficial.get("Marca", "")
         avaliar("Cotações", "vhclBrand", "Marca", marca_doc.upper(), f_crlv if crlv_ia.get("marca") else "FIPE oficial",
-                atual=marca_card.strip(), pode=False,
-                igual=lambda a, b: _so_letras(a) in _so_letras(b) or _so_letras(b) in _so_letras(a))
+                atual=marca_card.strip(), pode=False, igual=mesma_marca)
         ano_chassi = (r.get("fipe") or {}).get("ano_pelo_chassi")
         ano_doc = so_digitos(crlv_ia.get("ano_modelo"))[-4:]
+        ano_fab = so_digitos(crlv_ia.get("ano_fabricacao"))[-4:]
+        # leitura da IA ou dedução pelo chassi: diferença é "conferir" (a IA pode ter lido o ano de fabricação, e há
+        # fabricante que grava no 10º caractere do chassi o ano de fabricação, não o do modelo)
+        nota_ano = (f"no CRLV (leitura da IA): fabricação {ano_fab or '?'} / modelo {ano_doc} · no card: {ano_card}" if ano_doc else
+                    f"só pelo chassi (10º caractere = {ano_chassi}); alguns fabricantes usam o ano de fabricação: confira no CRLV")
         avaliar("Cotações", "vhclFbrctnYrMdl", "Ano modelo", ano_doc or (str(ano_chassi) if ano_chassi else ""),
-                f_crlv + (f" · chassi indica {ano_chassi}" if ano_chassi else ""), atual=ano_card, pode=False)
+                f_crlv + (f" · chassi indica {ano_chassi}" if ano_chassi else ""), atual=ano_card, pode=False,
+                dif="conferir", nota_dif=nota_ano)
         if "vhclModel" not in feitos:
             fp = r.get("fipe") or {}
             versao = (fp.get("ia") or {}).get("versao") or ""
             st = {"OK": "ok", "DIVERGENTE": "diverge"}.get(fp.get("status"), "conferir")
+            nota_modelo = "" if st == "ok" else (fp.get("detalhe") or "")[:400]
+            # o modelo do card é o nome da FIPE do código do card e a IA escolheu essa mesma versão: confere.
+            # A dúvida da FIPE (versão, valor) continua na nota e no campo Código FIPE
+            from .fipe import _norm as norm_fipe
+            nome_oficial = ((fp.get("oficial") or {}).get("Modelo") or "")
+            # (vale também com a FIPE "divergente" por outro motivo, ex.: ano pelo chassi: o problema não é o modelo)
+            if st != "ok" and modelo_card and norm_fipe(modelo_card) == norm_fipe(nome_oficial) \
+                    and (norm_fipe(versao) == norm_fipe(modelo_card) if versao else st == "conferir"):
+                st, nota_modelo = "ok", "o modelo do card é o mesmo da FIPE e da versão que a IA escolheu · " + nota_modelo
             novo("Cotações", "vhclModel", "Modelo", " · ".join(filter(None, [crlv_ia.get("modelo") and f"CRLV: {crlv_ia['modelo']}",
                                                                               versao and f"IA/FIPE: {versao}"])) or "não encontrado",
-                 f"{f_crlv} + FIPE oficial {fp.get('mes', '')}", st, "" if st == "ok" else (fp.get("detalhe") or "")[:400],
-                 pode=False, atual=modelo_card)
+                 f"{f_crlv} + FIPE oficial {fp.get('mes', '')}", st, nota_modelo, pode=False, atual=modelo_card)
             feitos.add("vhclModel")
         cor_doc = (crlv_ia.get("cor") or vist.get("cor") or "").upper()
         cor = next((c for c in CORES_CRM if regras.sem_acento(cor_doc)[:4] == regras.sem_acento(c).upper()[:4]), cor_doc.title())
@@ -406,6 +644,16 @@ def montar(pasta_card, r, codigo, segundos=None, custo=None):
             ch = checagem.get(c["nome"])
             if not ch or c["encontrado"] in ("", "não encontrado") or "(IA " not in c["fonte"]:
                 continue
+            if c["nome"] == "clntFullName" and ch.get("ocr_valor"):  # a IA pôs/tirou um DE/DA: vale o impresso (OCR)
+                lido_ia, c["encontrado"] = c["encontrado"], ch["ocr_valor"]
+                bate = bool(c["atual"]) and _palavras(c["atual"]) == _palavras(c["encontrado"])
+                c.update(status="ok" if bate else ("sugerido" if not c["atual"] else "conferir"),
+                         fonte=c["fonte"] + " · nome corrigido pelo OCR local",
+                         pode_preencher=not c["atual"],
+                         nota=f"a IA leu '{lido_ia}', mas no documento (OCR local) está '{c['encontrado']}'"
+                              + ("" if bate or not c["atual"] else f" · no card: {c['atual']}"))
+                incertezas.anotar(placa, c["rotulo"], c["encontrado"], f"IA leu '{lido_ia}'; valeu o OCR local", c["fonte"])
+                continue
             if ch["erro"]:
                 c.update(status="conferir", pode_preencher=False, fonte=c["fonte"] + " · conta não fecha",
                          nota=f"{ch['erro']}: a IA leu errado, confira no documento" + (f" · {c['nota']}" if c["nota"] else ""))
@@ -420,22 +668,27 @@ def montar(pasta_card, r, codigo, segundos=None, custo=None):
                     c["nota"] = ((c["nota"] + " · ") if c["nota"] else "") + "só a IA leu (o OCR local não confirmou): confira no documento"
                 incertezas.anotar(placa, c["rotulo"], c["encontrado"], "uma leitura só (IA; o OCR local não confirmou)", c["fonte"])
 
-    # 2) campos já preenchidos × CRLV do próprio veículo
-    crlv = next(((rot, d) for rot, d in ocr.items() if d["crlv"] and "OK" in d["conferencia"].values()), None)
-    if crlv:
-        for chave, situacao_doc in crlv[1]["conferencia"].items():
-            if chave in CRLV_CAMPO and CRLV_CAMPO[chave][0] not in feitos:
-                nome, rotulo = CRLV_CAMPO[chave]
-                lido = (crlv[1]["achados"].get(chave) or [""])[0]
-                novo("Cotações", nome, rotulo, lido, crlv[0], "ok" if situacao_doc == "OK" else "diverge",
-                     "" if situacao_doc == "OK" else f"CRLV diz {lido}")
-                feitos.add(nome)
+    # 2) placa, chassi e renavam: SEMPRE conferidos. Antes só apareciam se o OCR reconhecesse a foto como CRLV e algum
+    #    número batesse (ROP8F19: CRLV não reconhecido = nenhum dos três na tela). Fontes: OCR do documento do veículo,
+    #    IA lendo o CRLV e, no chassi, a foto do chassi gravado
+    conferir_placa_chassi_renavam(pasta_card, ocr, docs, fotos_ia, atuais, feitos, novo, campos, avisos, placa)
 
-    # 3) km do painel (IA nas fotos): só sugestão, sempre conferir
+    # 3) km do painel (IA nas fotos): só vira sugestão um NÚMERO claro do hodômetro total. Texto livre da IA
+    #    ("Aproximadamente...", "0 km/h; há também uma leitura...") ia direto para o campo do CRM
+    from .analisar_fotos import km_numero
+
     painel = (r.get("vistoria_ia") or {}).get("painel") or {}
-    if not atuais.get("vhclKmtr") and painel.get("km"):
-        novo("Cotações", "vhclKmtr", "Km", painel["km"][0], (painel.get("fotos") or [""])[0], "sugerido",
-             "lido pela IA na foto do painel: confira olhando a foto")
+    if not atuais.get("vhclKmtr") and "vhclKmtr" not in feitos and (painel.get("km") or painel.get("km_numeros")):
+        numeros = sorted(set(painel.get("km_numeros") or [n for n in map(km_numero, painel.get("km") or []) if n is not None]))
+        foto_painel = (painel.get("fotos") or [""])[0]
+        if len(numeros) == 1:
+            novo("Cotações", "vhclKmtr", "Km", str(numeros[0]), foto_painel, "sugerido",
+                 "lido pela IA na foto do painel: confira olhando a foto")
+        else:
+            lido = "; ".join(painel.get("km") or map(str, numeros))
+            novo("Cotações", "vhclKmtr", "Km", "não lido com segurança", foto_painel, "conferir",
+                 f"a IA não leu um número claro do hodômetro total ({lido[:200]}): leia na foto do painel", pode=False)
+            incertezas.anotar(placa, "Km", lido[:200], "a IA não leu um número claro do hodômetro total", foto_painel)
         feitos.add("vhclKmtr")
 
     # 4) FIPE oficial do mês da cotação (as provas dela também trazem o câmbio visto no painel)
@@ -474,6 +727,18 @@ def montar(pasta_card, r, codigo, segundos=None, custo=None):
              nota + (" · o robô não troca o código FIPE: só sugere" if outra else ""), pode=False)
         feitos.add("vhclFipeCode")
 
+    # 4b) dia de vencimento vazio: o último liberado da planilha (antes só saía se houvesse CRLV lido pelo OCR)
+    if atuais.get("vhclExprtnDay") in VAZIOS and "vhclExprtnDay" not in feitos:
+        liberado = regras.vencimento_liberado(card.get("cooperativa", ""), regras.data_do_card(card))
+        if liberado:
+            novo("Cotações", "vhclExprtnDay", "Dia de Vencimento", liberado[0],
+                 f"planilha VENCIMENTOS ({card.get('cooperativa')}): liberação desde {liberado[2]:%d/%m/%Y} → 1º boleto {liberado[1]}",
+                 "sugerido", liberado[3] if len(liberado) > 3 else "")
+            feitos.add("vhclExprtnDay")
+    for c in campos:  # outro dia escolhido pelo analista: laranja (pode ser antecipação autorizada), nunca vermelho
+        if c["nome"] == "vhclExprtnDay" and c["status"] == "sugerido":
+            c["outro_valor"] = "conferir"
+
     # 5) o resto da conferência que tem campo na tela
     for chave, (status, detalhe) in r["itens"].items():
         if chave in ITEM_CAMPO and ITEM_CAMPO[chave][0] not in feitos:
@@ -483,6 +748,8 @@ def montar(pasta_card, r, codigo, segundos=None, custo=None):
     vistoria = r.get("vistoria_ia") or {}
     fora = {x["foto"]: x["e"] for x in vistoria.get("fora_do_lugar") or []}
     avisos += [f"foto no lugar errado: o espaço '{rot}' recebeu {e}" for rot, e in fora.items()]
+    avisos += [f"vidro aberto: {v['vidro'] or 'vidro'} na foto '{v['foto']}' (certeza {v.get('certeza') or '?'}): a vistoria pede os vidros fechados"
+               for v in vistoria.get("vidros_abertos") or []]
     # central de fotos da extensão: cada imagem com a origem, o que a IA viu nela e o documento que ela virou
     vistas = _ler_json(pasta_card / "analise_fotos.json").get("fotos") or {}
     usada = {rot: doc for doc, rot in fotos_ia.items()}
@@ -499,7 +766,7 @@ def montar(pasta_card, r, codigo, segundos=None, custo=None):
                  "modelo": oficial.get("Modelo"), "codigo": oficial.get("CodigoFipe"), "autenticacao": oficial.get("Autenticacao")},
         "vistoria": {"estado_geral": max((k for k in vistoria.get("estado_geral") or {} if k != "nao_da_para_avaliar"),
                                      key=vistoria["estado_geral"].get, default=""), "km": painel.get("km"), "luzes": painel.get("luzes"),
-                     "vidros": vistoria.get("vidros_danos", []), "fotos_com_problema": vistoria.get("fotos_com_problema", []),
+                     "vidros": vistoria.get("vidros_danos", []), "vidros_abertos": vistoria.get("vidros_abertos", []), "fotos_com_problema": vistoria.get("fotos_com_problema", []),
                      "avarias": [a for a in vistoria.get("avarias", []) if a.get("gravidade") != "leve"],
                      "leves": sum(a.get("gravidade") == "leve" for a in vistoria.get("avarias", [])),
                      "fora_do_lugar": vistoria.get("fora_do_lugar", [])} if vistoria else None,
@@ -958,6 +1225,19 @@ def fipe_igual_confere(res):
                              + re.sub(r"^o código e o valor do card são os mesmos.*?· ", "", c.get("nota") or ""))
             if (res.get("fipe") or {}).get("status") == "ALERTA":  # o quadro "FIPE oficial" do painel segue o campo
                 res["fipe"]["status"] = "OK"
+    # Modelo: o do card é o nome oficial da FIPE do código do card e a IA não apontou outra versão → confere
+    from .fipe import _norm as norm_fipe
+
+    codigo_ok = any(c["nome"] == "vhclFipeCode" and c["status"] == "ok" for c in campos)
+    oficial = norm_fipe((res.get("fipe") or {}).get("modelo"))
+    for c in campos:
+        if c["nome"] != "vhclModel" or c["status"] != "conferir" or not c.get("atual") or norm_fipe(c["atual"]) != oficial:
+            continue
+        versao = re.search(r"IA/FIPE: (.+)$", str(c.get("encontrado") or ""))
+        if (codigo_ok or so_versao) and (not versao or norm_fipe(versao.group(1)) == oficial):
+            c["status"] = "ok"
+            if not c.get("nota", "").startswith("o modelo do card é o mesmo"):
+                c["nota"] = "o modelo do card é o mesmo da FIPE e da versão que a IA escolheu · " + (c.get("nota") or "")
     return res
 
 

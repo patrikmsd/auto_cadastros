@@ -24,25 +24,49 @@ PERGUNTA = """Você é vistoriador de uma associação de proteção veicular. E
 mas pode ter sido posta no espaço ERRADO: diga em "tipo_real" o que ela realmente mostra.
 Extraia o máximo de informação útil sobre o VEÍCULO (não descreva pessoas). A foto pode estar girada.
 Olhe com atenção os VIDROS (para-brisa, laterais, traseiro, retrovisores, faróis e lanternas): trinca, rachadura,
-lascado (ponto de pedra), quebrado, película, adesivo que atrapalha a visão.
+lascado (ponto de pedra), quebrado, película, adesivo que atrapalha a visão. Diga também se algum vidro de porta/janela
+está ABERTO ou abaixado (total ou parcial): a vistoria pede os vidros fechados.
+Farol/lanterna/vidro com pedaço faltando, buraco ou partido é "quebrado" (não "trinca"); trinca é só a rachadura sem faltar parte.
+Gravidade: "grave" para quebrado ou faltando peça (farol, lanterna, vidro, para-choque); "media" para trinca e amassado.
+Placa: diga se é do padrão Mercosul (fundo branco, faixa azul em cima com "BRASIL" e bandeira) ou antiga (fundo cinza, cidade/UF em cima).
+Chassi: copie os caracteres que aparecem e diga se os 17 aparecem inteiros (algum cortado, coberto ou ilegível = incompleto).
+Km: em "km_total" só o número do hodômetro TOTAL (inteiro, sem pontos); null se não der para ler com segurança ou se só
+aparece velocidade, trip/parcial ou autonomia.
 Se for documento, diga só o tipo, de qual veículo é e se está legível/íntegro; não transcreva nome, CPF, RG ou CNH.
 Só afirme o que dá para ver; o que não der para ver deixe "" ou null. Nada de chute: em dúvida, certeza "baixa".
 Responda só JSON:
 {{"o_que_a_foto_mostra": "", "tipo_real": "veiculo|painel|chassi|chaves|cnh|crlv|comprovante|selfie|assinatura|outro",
  "corresponde_ao_rotulo": true, "motivo_se_nao_corresponde": "",
  "veiculo": {{"tipo": "carro|moto|pick-up|caminhao|van|onibus|outro|", "marca": "", "modelo": "", "versao_ou_detalhes": "",
-             "carroceria": "sedã|hatch|SUV|picape|perua|furgão|", "cor": "", "placa_visivel": "", "ano_aparente": ""}},
- "painel": {{"aparece": false, "ligado": null, "km": "", "luzes_de_alerta_acesas": [], "nivel_combustivel": "",
+             "carroceria": "sedã|hatch|SUV|picape|perua|furgão|", "cor": "", "placa_visivel": "", "placa_padrao": "mercosul|antiga|", "ano_aparente": ""}},
+ "painel": {{"aparece": false, "ligado": null, "km": "", "km_total": null, "luzes_de_alerta_acesas": [], "nivel_combustivel": "",
              "mensagens_na_tela": [], "cambio_automatico": null}},
  "vidros": {{"aparecem": false, "para_brisa": "", "laterais": "", "traseiro": "", "retrovisores": "", "farois_lanternas": "",
-            "danos": [{{"vidro": "", "tipo": "", "descricao": "", "certeza": "alta|media|baixa"}}]}},
+            "danos": [{{"vidro": "", "tipo": "trinca|quebrado|lascado|pelicula|adesivo|outro", "descricao": "", "certeza": "alta|media|baixa"}}],
+            "abertos": [{{"vidro": "", "certeza": "alta|media|baixa"}}]}},
  "partes_visiveis": [{{"parte": "", "estado": "bom|regular|ruim", "observacao": ""}}],
- "chassi_visivel": "", "motor": {{"aparece": false, "observacoes": ""}},
+ "chassi_visivel": "", "chassi_completo": null, "motor": {{"aparece": false, "observacoes": ""}},
  "pneus": {{"aparece": false, "estado": "bom|regular|ruim|", "observacoes": ""}},
- "avarias": [{{"local": "", "tipo": "", "gravidade": "leve|media|grave", "certeza": "alta|media|baixa"}}],
+ "avarias": [{{"local": "", "tipo": "trinca|quebrado|faltando peça|amassado|risco|ferrugem|lascado|outro", "gravidade": "leve|media|grave",
+              "certeza": "alta|media|baixa"}}],
  "estado_geral": "bom|regular|ruim|nao_da_para_avaliar", "estado_geral_descricao": "", "itens_observados": [],
  "qualidade_da_foto": {{"nitida": true, "iluminacao": "boa|regular|ruim", "problemas": []}},
  "pontos_de_atencao": [], "confianca": "alta|media|baixa"}}"""
+
+
+def km_numero(valor):
+    """Número do hodômetro ou None. Só aceita número limpo: 106683, "106.683 km", "Aproximadamente 279.703 km".
+    Texto com mais de uma leitura, velocidade (km/h) ou dúvida ("não é possível...") não vira número."""
+    if isinstance(valor, bool) or valor is None:
+        return None
+    if isinstance(valor, (int, float)):
+        return int(valor) if valor > 0 else None
+    t = str(valor).strip().lower()
+    m = re.fullmatch(r"(?:aproximadamente|aprox\.?|cerca de|~)?\s*(\d{1,3}(?:[.\s]\d{3})+|\d+)\s*(?:km)?\.?", t)
+    if not m:
+        return None
+    n = int(re.sub(r"\D", "", m.group(1)))
+    return n if n > 0 else None
 
 
 def e_documento(rotulo, resposta=None):
@@ -105,7 +129,9 @@ def resumir(resultados, card=None):
     painel = {"fotos": list(paineis),
               "ligado": True if any(p.get("ligado") for p in paineis.values()) else
               (False if any(p.get("ligado") is False for p in paineis.values()) else None),
-              "km": sorted({p["km"] for p in paineis.values() if p.get("km")}),
+              "km": sorted({str(p["km"]) for p in paineis.values() if p.get("km")}),
+              # número limpo do hodômetro: km_total da IA, senão o texto "km" só se for um número claro
+              "km_numeros": sorted({n for p in paineis.values() for n in [km_numero(p.get("km_total")) or km_numero(p.get("km"))] if n}),
               "luzes": sorted({l for p in paineis.values() for l in p.get("luzes_de_alerta_acesas") or []}),
               "mensagens": sorted({m for p in paineis.values() for m in p.get("mensagens_na_tela") or []}),
               "combustivel": _mais_comum(p.get("nivel_combustivel") for p in paineis.values()),
@@ -113,6 +139,8 @@ def resumir(resultados, card=None):
                                          if p.get("cambio_automatico") is not None), None)}
 
     vidros = [{"foto": r, **d} for r, v in ok.items() for d in (v.get("vidros") or {}).get("danos") or [] if d.get("tipo")]
+    abertos = [{"foto": r, "vidro": a.get("vidro", ""), "certeza": a.get("certeza", "")} for r, v in ok.items()
+               for a in (v.get("vidros") or {}).get("abertos") or [] if a.get("vidro") or a.get("certeza")]
     avarias = [{"foto": r, **a} for r, v in ok.items() for a in v.get("avarias") or [] if a.get("tipo")]
     problemas = []
     for r, v in resultados.items():
@@ -150,7 +178,7 @@ def resumir(resultados, card=None):
         cruzamento.append(("câmbio", "OK" if auto_card == painel["cambio_automatico"] else "ALERTA",
                            f"painel: {'automático' if painel['cambio_automatico'] else 'manual'} · card: {card['cambio']}"))
     return {"fotos_analisadas": len(resultados), "falhas": len(resultados) - len(ok), "veiculo": veiculo,
-            "placas_lidas": dict(placas), "painel": painel, "vidros_danos": vidros, "avarias": avarias,
+            "placas_lidas": dict(placas), "painel": painel, "vidros_danos": vidros, "vidros_abertos": abertos, "avarias": avarias,
             "fotos_com_problema": problemas, "fora_do_lugar": fora_do_lugar(ok), "estado_geral": dict(estados), "pneus": dict(pneus),
             "cruzamento": [{"item": i, "status": s, "detalhe": d} for i, s, d in cruzamento]}
 
@@ -162,6 +190,8 @@ def conferencia(resumo):
     if resumo["fotos_com_problema"]:
         partes.append(f"{len(resumo['fotos_com_problema'])} foto(s) a refazer/conferir: "
                       + ", ".join(p["foto"] for p in resumo["fotos_com_problema"]))
+    if resumo.get("vidros_abertos"):
+        partes.append("vidro aberto: " + "; ".join(f"{d['vidro']} (foto '{d['foto']}')" for d in resumo["vidros_abertos"]))
     if resumo["vidros_danos"]:
         partes.append("vidro: " + "; ".join(f"{d['vidro']} {d['tipo']}" for d in resumo["vidros_danos"]))
     if resumo["avarias"]:

@@ -107,11 +107,14 @@ def _itens_ocr(ocr, card):
     itens = {}
     do_card = {r for r, d in ocr.items() if d["crlv"] and "OK" in d["conferencia"].values()}
     corretos = [r for r in do_card if r.startswith("Anexo")]
-    divergentes = [f"{r}: {campo} {c}" for r, d in ocr.items() for campo, c in d["conferencia"].items() if c != "OK"]
+    divergentes = [f"{r}: {campo} {c}" for r, d in ocr.items() for campo, c in d["conferencia"].items() if c.startswith("DIVERGENTE")]
+    # só caracteres parecidos (RQW7193 × ROW7I93): provável erro de leitura, vai para olho humano (não é divergência)
+    parecidos = [f"{r}: {campo} {c}" for r, d in ocr.items() for campo, c in d["conferencia"].items() if c.startswith("PARECIDO")]
     if divergentes and corretos:
         divergentes.append(f"o CRLV certo está em '{corretos[0]}': vincular na vistoria")
     sem_texto = [r for r, d in ocr.items() if d["linhas"] < 5 and not r.startswith(("Selfie", "Número do chassi"))]
-    itens["fotos_documento"] = (("DIVERGENTE", "documento × card: " + "; ".join(divergentes)) if divergentes else
+    itens["fotos_documento"] = (("DIVERGENTE", "documento × card: " + "; ".join(divergentes + parecidos)) if divergentes else
+                                ("ALERTA", "provável erro de leitura (caracteres parecidos): " + "; ".join(parecidos)) if parecidos else
                                 ("ALERTA", "pouco ou nenhum texto: " + "; ".join(sem_texto)) if sem_texto else
                                 ("OK", "documentos com texto legível") if ocr else
                                 ("ALERTA", "nenhuma foto de documento na vistoria"))
@@ -152,6 +155,8 @@ def conferir_card(pasta_card, pasta_fotos, regras_texto, com_fotos_ia=True):
             incertezas.anotar(placa, f"Foto fora do lugar · {x['foto']}", x["e"], "IA viu na foto: confirmar olhando", f"foto '{x['foto']}'")
         for d in vistoria["vidros_danos"]:
             incertezas.anotar(placa, f"Vidro · {d['vidro']}", d["tipo"], "IA viu na foto: confirmar olhando", f"foto '{d['foto']}'")
+        for d in vistoria.get("vidros_abertos") or []:
+            incertezas.anotar(placa, f"Vidro aberto · {d['vidro']}", d.get("certeza", ""), "IA viu na foto: confirmar olhando", f"foto '{d['foto']}'")
         for a in vistoria["avarias"]:
             if a.get("gravidade") == "leve":  # desgaste leve (carro/caminhão antigo) fica só na análise das fotos
                 continue

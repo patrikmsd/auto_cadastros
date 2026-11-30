@@ -106,6 +106,37 @@ def no_ocr(valor, texto):
     return all(p in soltas or len(p) >= 4 and (p in colado or any(fuzz.ratio(p, s) >= 85 for s in soltas)) for p in palavras)
 
 
+def nome_no_ocr(valor, texto):
+    """Nome: (confirmou, nome que o OCR leu). Vale a SEQUÊNCIA inteira numa linha (ou duas seguidas), palavra por palavra.
+    Palavra solta não serve: "DE" aparece em toda CNH ("NACIONAL DE HABILITAÇÃO"), e assim um "DE" inventado pela IA
+    passava como confirmado. Se o OCR tem o nome só sem/com uma preposição a mais, devolve a versão do OCR."""
+    if not texto or not valor:
+        return None, ""
+    alvo = _palavras(valor)
+    linhas = [regras.sem_acento(t).upper() for t in texto]
+    trechos = linhas + [f"{a} {b}" for a, b in zip(linhas, linhas[1:])]
+    igual = lambda a, b: a == b or len(a) >= 4 and fuzz.ratio(a, b) >= 85
+    colado = re.sub(r"[^A-Z]", "", "".join(alvo))
+    for t in trechos:
+        p = _palavras(t)
+        for i in range(len(p) - len(alvo) + 1):  # o nome pode vir com o rótulo na mesma linha ("NOME JOSE ...")
+            if all(igual(a, b) for a, b in zip(alvo, p[i:i + len(alvo)])):
+                return True, ""
+        if re.sub(r"[^A-Z]", "", t) == colado:  # OCR grudou as palavras
+            return True, ""
+    preposicoes = {"DE", "DA", "DO", "DOS", "DAS", "E"}
+    sem = [a for a in alvo if a not in preposicoes]
+    for t in trechos:
+        p = _palavras(t)
+        fortes = [(i, x) for i, x in enumerate(p) if x not in preposicoes]  # posição na linha de cada palavra "de verdade"
+        for k in range(len(fortes) - len(sem) + 1):
+            janela = fortes[k:k + len(sem)]
+            if sem and all(igual(a, b) for a, (_, b) in zip(sem, janela)):
+                # mesmas palavras, preposição diferente: vale o que está impresso
+                return False, " ".join(p[janela[0][0]:janela[-1][0] + 1])
+    return False, ""
+
+
 def ocr_da_imagem(pasta_card, rotulo, caminho, ocr):
     """Texto do OCR local da imagem: o que o lote já leu, ou lê agora (girando: documento de lado) e guarda."""
     if rotulo in ocr:
@@ -145,5 +176,9 @@ def checar(pasta_card, docs, imagens, ocr):
                 textos[rotulo] = ocr_da_imagem(pasta_card, rotulo, imagens.get(rotulo), ocr)
             except Exception:
                 textos[rotulo] = []
+        if nome == "clntFullName":
+            confirmou, do_ocr = nome_no_ocr(valor, textos[rotulo])
+            resultado[nome] = {"erro": "", "ocr": confirmou, "ocr_valor": do_ocr}
+            continue
         resultado[nome] = {"erro": contas(doc, chave, valor, lido), "ocr": no_ocr(valor, textos[rotulo])}
     return resultado

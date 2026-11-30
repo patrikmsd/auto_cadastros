@@ -51,6 +51,16 @@ def _regional_planilha():
 VENCIMENTOS = next(iter(sorted(config.RAIZ.glob("VENCIMENTOS DAS ASSOCIA*.xlsx"))), None)
 
 
+def data_do_card(card):
+    """Data de referência do vencimento: o dia em que o card foi criado (cotação), não o dia da análise.
+    Analisar dias depois não pode mudar o que estava liberado quando o consultor cadastrou."""
+    try:
+        d, m, a = map(int, str(card.get("criado_em") or "")[:10].split("/"))
+        return date(a, m, d)
+    except ValueError:
+        return None
+
+
 def vencimento_liberado(cooperativa, hoje=None):
     """Planilha VENCIMENTOS DAS ASSOCIAÇÕES: aba da associação (ANCORE, VALLE...), última DATA LIBERAÇÃO ≤ hoje.
     Devolve (dia "10"/"25", "25/11", data da linha) ou None."""
@@ -61,7 +71,7 @@ def vencimento_liberado(cooperativa, hoje=None):
     aba = next((n for n in wb.sheetnames if sem_acento(n) in sem_acento(cooperativa)), None)
     if not aba:
         return None
-    escolhida = None
+    escolhida, linhas = None, []
     for liberacao, venc, *_ in wb[aba].iter_rows(min_row=2, values_only=True):
         if liberacao is None or venc is None:
             continue
@@ -72,9 +82,43 @@ def vencimento_liberado(cooperativa, hoje=None):
             except ValueError:
                 continue
         liberacao = liberacao.date() if hasattr(liberacao, "date") else liberacao
+        if not isinstance(liberacao, date):
+            continue
+        linhas.append((liberacao, str(venc)))
         if liberacao <= hoje and (escolhida is None or liberacao > escolhida[2]):
             escolhida = (str(venc).split("/")[0], str(venc), liberacao)
+    # planilha que acabou (última liberação há mais de 16 dias e nenhuma futura): segue o padrão mensal dela.
+    # Ex.: ANCORE termina em 22/10/2026 → 10/12; em 19/11 o liberado é 10/11 → 25/12 (o que a Barbara usa)
+    if escolhida and (hoje - escolhida[2]).days > 16 and not any(lib > hoje for lib, _ in linhas):
+        deduzida = _seguir_padrao(linhas, hoje)
+        if deduzida:
+            lib, venc = deduzida
+            return (venc.split("/")[0], venc, lib, f"deduzido: a planilha de vencimentos termina em {escolhida[2]:%d/%m/%Y}; "
+                    f"seguindo o padrão dela, desde {lib:%d/%m/%Y} o liberado é {venc}. Atualize a planilha")
     return escolhida
+
+
+def _mais_meses(d, k):
+    m = d.month - 1 + k
+    return date(d.year + m // 12, m % 12 + 1, min(d.day, 28))
+
+
+def _seguir_padrao(linhas, hoje):
+    """As linhas do último mês da planilha, repetidas mês a mês até hoje: (liberação, "dd/mm" do vencimento) ou None."""
+    try:
+        ultimo = max(lib for lib, _ in linhas)
+        ciclo = [(lib, venc) for lib, venc in linhas if (lib.year, lib.month) == (ultimo.year, ultimo.month)]
+        melhor = None
+        for k in range(1, 13):
+            for lib, venc in ciclo:
+                dia, mes = map(int, venc.split("/")[:2])
+                nova = date(lib.year + (lib.month - 1 + k) // 12, (lib.month - 1 + k) % 12 + 1, lib.day)
+                if nova <= hoje and (melhor is None or nova > melhor[0]):
+                    v = _mais_meses(date(2000, mes, 1), k)
+                    melhor = (nova, f"{dia:02d}/{v.month:02d}")
+        return melhor
+    except (ValueError, TypeError):
+        return None
 
 
 PAGINA_PRECO = {"01": 1}  # código da tabela do CRM → página do PDF de preço (1 = VEÍCULOS LEVES). Outras: a mapear
@@ -150,8 +194,10 @@ def verificar(card, pasta_fotos=None, ler_fotos=True):
 
     # 3. dia de vencimento
     dia = card.get("_dia_vencimento", "")
-    liberado = vencimento_liberado(card.get("cooperativa", ""))
+    liberado = vencimento_liberado(card.get("cooperativa", ""), data_do_card(card))
     regra = f"planilha: liberação desde {liberado[2]:%d/%m/%Y} → 1º vencimento {liberado[1]} (dia {liberado[0]})" if liberado else ""
+    if liberado and len(liberado) > 3:
+        regra += f" · {liberado[3]}"
     if dia in ("", "Selecione"):
         r["dia_vencimento"] = ("NAO_VERIFICAVEL", "não preenchido" + (f" · {regra}" if regra else ""))
     elif dia not in ("10", "25"):

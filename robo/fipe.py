@@ -292,8 +292,15 @@ def conferir(pasta_card, card, ocr=None, vistoria_fotos=None, passo=lambda texto
     if pv["chassi"]:
         ano_vin = _ano_pelo_chassi(pv["chassi"], int(ano_modelo))
         res["ano_pelo_chassi"] = ano_vin
+        # o CRLV deste carro traz o ano do card escrito: ele vale mais que a dedução pelo chassi (o OCR pode ter pegado
+        # outra sequência parecida com chassi: CNX9282 "chassi indica 2002" com o CRLV dizendo 1998)
+        crlv_confirma = any(ano_modelo in " ".join(d.get("texto") or []) for r, d in (ocr or {}).items() if r in pv["fontes"])
         if ano_vin and ano_vin != int(ano_modelo):
-            achados.append(("DIVERGENTE", f"chassi indica ano-modelo {ano_vin}, card {ano_modelo}"))
+            # 1 ano de diferença: há fabricante que grava o ano de FABRICAÇÃO no 10º caractere (2025 fab./2026 mod.)
+            achados.append(("ALERTA" if abs(ano_vin - int(ano_modelo)) == 1 or crlv_confirma else "DIVERGENTE",
+                            f"chassi indica ano-modelo {ano_vin}, card {ano_modelo}"
+                            + (f" (mas o CRLV traz {ano_modelo}: vale o documento)" if crlv_confirma else
+                               " (1 ano: pode ser o ano de fabricação; confira no CRLV)" if abs(ano_vin - int(ano_modelo)) == 1 else "")))
     # versão: palavra que só algumas candidatas têm (EX, EXL, SPORT...) escrita no CRLV ou no emblema das fotos;
     # vence quem casa o trecho mais longo (EXL ganha de EX em "CIVICEXLCVT")
     vivas = [c for c in candidatas if c["modelo"] + c["combustivel"] not in motivos]
