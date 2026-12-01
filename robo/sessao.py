@@ -5,6 +5,8 @@ import sys
 import time
 from urllib.parse import urlparse
 
+from playwright.sync_api import Error as PWErro
+
 from . import config
 
 BLOQUEADOS = []
@@ -148,7 +150,22 @@ def abrir(playwright, headless=True, login_automatico=False, _sem_janela_tentado
         accept_downloads=True,
     )
     page = ctx.new_page()
-    esperar(page, lambda: page.goto(f"{config.BASE_URL}/company/dashboard", wait_until="domcontentloaded"), maximo=3000)
+    # O PowerCRM (ou a Cloudflare na frente dele) às vezes demora mais de 30 s para abrir (01/12/2026 08:52):
+    # tenta 3 vezes antes de dar erro no card. Cada tentativa numa aba nova: repetir o goto na mesma aba, com a
+    # navegação anterior ainda pendente, dá net::ERR_ABORTED.
+    for tentativa in range(3):
+        try:
+            esperar(page, lambda: page.goto(f"{config.BASE_URL}/company/dashboard", wait_until="domcontentloaded",
+                                            timeout=45_000), maximo=3000)
+            break
+        except PWErro as e:  # timeout ou erro de rede (TimeoutError é filho de Error)
+            motivo = str(e).splitlines()[0][:120]
+            if tentativa == 2:
+                browser.close()
+                raise SystemExit(f"PowerCRM não abriu em 3 tentativas (site lento ou fora do ar): {motivo}")
+            print(f"   PowerCRM não abriu ({motivo}), tentando de novo ({tentativa + 2}/3)", flush=True)
+            page.close()
+            page = ctx.new_page()
     if "/company/" not in page.url:
         if not automatico:
             if SEM_TELA:

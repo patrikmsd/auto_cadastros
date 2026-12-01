@@ -63,6 +63,17 @@ em `robo/custo_ia.py` (marcado como não confirmado: conferir na fatura).
 
 ## Histórico de mudanças
 
+### 2026-12-01 · PowerCRM lento ao abrir derrubava a análise do card
+
+- Às 08:52 um card deu erro com `Page.goto: Timeout 30000ms exceeded`: o painel `/company/dashboard` não abriu em 30 s
+  (padrão do Playwright) no `abrir()` de `robo/sessao.py`. Minutos depois o site respondia em 0,3 s: lentidão passageira
+  do PowerCRM ou da Cloudflare, não sessão nem código.
+- `abrir()` agora tenta abrir o painel até 3 vezes, 45 s cada, e cada tentativa usa uma aba nova (repetir o `goto` na
+  mesma aba com a navegação anterior pendente dá `net::ERR_ABORTED`). Também pega erro de rede (`playwright.Error`), não
+  só o timeout. Sem sucesso nas 3, fecha o navegador e o card dá erro "PowerCRM não abriu em 3 tentativas" com o motivo.
+- Testado: servidor que nunca responde → 3 tentativas e a mensagem certa; 1ª tentativa forçada a estourar → a 2ª abre o
+  PowerCRM real (só leitura) com 1 aba. Precisa reiniciar o serviço.
+
 ### 2026-11-27 · feedback da Barbara (26 casos) corrigido (extensão 0.15.0)
 
 Diagnóstico e plano: `docs/diagnostico-feedback-barbara.md`. Regressão: `python -m robo.testar_feedback` (36 testes, sem IA).
