@@ -114,11 +114,15 @@ a{color:var(--acento)}
       <div class="linha" style="align-items:center">
         <span id="autoEstado"></span>
         <span class="sub" id="autoDetalhe" style="flex:1"></span>
+        <button class="leve" id="limparFila" title="Tira da fila tudo que está esperando (o card que está rodando termina)">limpar fila</button>
         <button class="leve" id="reanalisar" title="Limpa a fila e analisa de novo todos os cards do filtro">reanalisar tudo</button>
         <button class="leve" id="autoBotao"></button>
       </div>
-      <p class="sub" style="margin:8px 0 0">Quando ninguém está pedindo card, o robô lê a lista do filtro das analistas, analisa os cards
-        novos que estão só com a tag da BARBARA (teste oficial) e, ao terminar, lê a lista de novo. O pedido de um analista passa sempre na frente. Só leitura no CRM.</p>
+      <h2 style="margin-top:16px">Fila agora <span class="sub" id="qtFila"></span></h2>
+      <div class="tabela"><table><thead><tr><th>#</th><th>ID do card</th><th>Placa / veículo</th><th>Origem</th><th>Situação</th></tr></thead>
+        <tbody id="listaFila"></tbody></table></div>
+      <p class="sub" style="margin:8px 0 0">Ciclo: o robô lê o filtro do funil, pega só os cards com a tag BARBARA que ainda não foram analisados
+        e analisa um por vez. Quando acaba, espera 1 minuto e lê o filtro de novo. Card já analisado não roda de novo. O pedido de um analista passa sempre na frente. Só leitura no CRM.</p>
       <p style="margin:8px 0 0"><a href="#analises">Ver as análises feitas e os cards do filtro →</a></p>
     </section>
 
@@ -216,6 +220,20 @@ async function atualizar() {
     : au.lendo_lista ? "lendo a lista do filtro agora…"
     : [`${s.automaticos_hoje} analisados sozinho hoje`, au.pendentes ? `${au.pendentes} esperando` : "nenhum card novo esperando",
        au.ultima_lista ? `lista lida há ${desde(au.ultima_lista)} min (${au.na_lista} no filtro)` : "lista ainda não lida"].join(" · ");
+  const fila = [
+    ...(rod ? [{...rod, _sit: ["alerta", "rodando agora"], _etapa: rod.etapa}] : []),
+    ...s.fila.map(t => ({...t, _sit: ["neutro", "na fila"]})),
+    ...au.esperando.filter(e => !(rod && rod.codigo === e.codigo) && !s.fila.some(t => t.codigo === e.codigo || t.pedido === e.codigo))
+      .map(e => ({...e, por: ["automático"], _sit: ["neutro", "esperando (lote)"]})),
+  ];
+  $("qtFila").textContent = fila.length ? `(${fila.length})` : "";
+  const prox = au.ligado && au.proxima && !rod && !fila.length ? Math.max(0, Math.round(au.proxima - au.agora)) : null;
+  $("listaFila").innerHTML = fila.length ? fila.map((t, i) => `<tr><td class="mono">${i + 1}</td>
+      <td><b class="mono">${esc(t.codigo || t.pedido)}</b></td>
+      <td><span class="mono">${esc(t.placa || "")}</span><div class="sub">${esc(t.veiculo || "")}</div></td>
+      <td>${esc((t.por || []).join(", "))}</td>
+      <td><span class="pill ${t._sit[0]}">${t._sit[1]}</span>${t._etapa ? `<div class="campos">${esc(t._etapa)}</div>` : ""}</td></tr>`).join("")
+    : `<tr><td colspan="5" class="vazio">Fila vazia${au.lendo_lista ? " · lendo o filtro agora…" : prox != null ? ` · próxima leitura do filtro em ${prox}s` : ""}.</td></tr>`;
   $("autoBotao").textContent = au.ligado ? "desligar" : "ligar";
   $("autoBotao").dataset.ligar = au.ligado ? "" : "1";
   const c = s.sessao_crm;
@@ -266,7 +284,7 @@ async function carregarAnalises() {
   desenharAnalises();
 }
 
-const ESTADO = {pronto: ["ok", "pronto"], erro: ["erro", "erro"], pulado: ["neutro", "pulado"], rodando: ["alerta", "rodando"], fila: ["neutro", "na fila"]};
+const ESTADO = {pronto: ["ok", "pronto"], erro: ["erro", "erro"], pulado: ["neutro", "pulado"], cancelado: ["neutro", "cancelado"], rodando: ["alerta", "rodando"], fila: ["neutro", "na fila"]};
 const RESULTADO = {DIVERGENTE: "erro", VERIFICAR: "alerta", OK: "ok"};
 const ehAuto = t => (t.por || []).includes("automático");
 function desenharAnalises() {
@@ -356,6 +374,14 @@ $("nome").addEventListener("keydown", e => { if (e.key === "Enter") $("criar").c
 
 $("autoBotao").onclick = async () => {
   await api("/api/admin/auto", {ligado: $("autoBotao").dataset.ligar === "1"});
+  atualizar();
+};
+
+$("limparFila").onclick = async () => {
+  if (!confirm("Limpar a fila?\n\nTudo que está esperando sai da fila (o card que está rodando agora termina). "
+      + "O automático não pega esses cards de novo: só voltam se um analista pedir ou com \"reanalisar tudo\".")) return;
+  const {dados: r} = await api("/api/admin/limpar", {});
+  if (r && r.ok) alert(`Fila limpa: ${r.cancelados} card(s) tirado(s).`);
   atualizar();
 };
 

@@ -35,13 +35,13 @@ NOMES_ANALISTAS = [
     "ESTER", "ESTER DIAS", "JEFFERSON", "PAMMELA", "MARIA CLARA", "SILVIA", "LUANA", "CINTIA", "THAYNA",
     "HELOISE", "BARBARA", "CARINA", "GEOVANNA", "AMANDA", "VITORIA", "KEITY", "NICOLAS", "GUILHERME",
 ]
-# Teste oficial: o assistente (automático e pedido) só analisa card com a tag da BARBARA, e só dela. Card sem tag ou
+# O assistente (automático e pedido) só analisa card com tag de analista liberada. Card sem tag ou
 # com tag de outra analista é pulado. Fixo no código (o .env analistas_liberadas não é mais lido). Demo e lote não usam.
-ANALISTAS_LIBERADAS = {"BARBARA"}
+ANALISTAS_LIBERADAS = {"BARBARA", "CINTIA"}
 
 
 def card_liberado(analistas):
-    """Tem tag de analista e todas são de analistas liberadas (hoje só a BARBARA)."""
+    """Tem tag de analista e todas são de analistas liberadas."""
     nomes = [a.strip().upper() for a in analistas or [] if a.strip()]
     return bool(nomes) and all(n in ANALISTAS_LIBERADAS for n in nomes)
 

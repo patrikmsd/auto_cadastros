@@ -1024,7 +1024,7 @@ def analisar(pedido):
 # analisa um card novo por vez e, ao acabar a lista, lê de novo. Pedido de analista passa sempre na frente.
 
 ARQ_AUTO = PASTA / "auto.json"  # ligado/desligado (a tela /admin muda)
-ESPERA_SEM_NOVIDADE = 120  # s até ler a lista de novo quando não apareceu card novo
+INTERVALO_AUTO = 60  # s entre um ciclo e outro: lê a lista, analisa todos os novos, e só 1 min DEPOIS de acabar lê de novo
 ESPERA_ERRO_LISTA = 300  # s até tentar de novo quando não deu para ler a lista
 TENTATIVAS_AUTO = 2  # card que deu erro é tentado de novo só até aqui (não fica em loop)
 AUTO = {"pendentes": [], "proxima": 0.0, "ultima_lista": None, "na_lista": 0, "novos": 0, "erro": "",
@@ -1071,6 +1071,24 @@ def reanalisar_tudo():
     return cancelados
 
 
+def limpar_fila():
+    """Tira da fila os pedidos e os cards do lote automático (o que está rodando termina). Os cards tirados ficam
+    "cancelado" e o automático não pega de novo: só voltam com pedido de analista ou "reanalisar tudo"."""
+    agora, tirados = time.time(), []
+    while True:
+        try:
+            tirados.append(FILA.get_nowait())
+        except queue.Empty:
+            break
+    tirados += AUTO["pendentes"]
+    AUTO["pendentes"] = []
+    for pedido in dict.fromkeys(tirados):
+        _atualizar(pedido, estado="cancelado", etapa="", erro="fila limpa pelo admin", fim=agora)
+    AUTO["proxima"] = agora + INTERVALO_AUTO
+    print(f"{datetime.now():%H:%M:%S} · admin limpou a fila: {len(set(tirados))} card(s) tirado(s)")
+    return len(set(tirados))
+
+
 def ligar_auto(ligado):
     _gravar_auto(ligado=bool(ligado))
     if ligado:
@@ -1088,8 +1106,8 @@ def _ja_resolvido(codigo):
                 continue
             if v.get("estado") in ("fila", "rodando"):
                 return True
-            if v.get("estado") == "pronto" and (v.get("fim") or 0) >= desde:  # pronto antes do "reanalisar tudo" não vale
-                return True
+            if v.get("estado") in ("pronto", "cancelado") and (v.get("fim") or 0) >= desde:  # antes do "reanalisar tudo" não vale
+                return True  # cancelado = tirado no "limpar fila": o automático não pega de novo
     return AUTO["tentativas"].get(codigo, 0) >= TENTATIVAS_AUTO
 
 
@@ -1138,7 +1156,7 @@ def _proximo_automatico():
     novos = [c for c in livres if not _ja_resolvido(c)]
     AUTO["lista"] = [{k: c.get(k) for k in ("codigo", "placa", "veiculo", "analistas", "vistoria")} for c in cards]
     AUTO.update(pendentes=novos, ultima_lista=time.time(), na_lista=len(cards), novos=len(novos), erro="",
-                proxima=0.0 if novos else time.time() + ESPERA_SEM_NOVIDADE)
+                proxima=time.time() + INTERVALO_AUTO)  # com novos, a hora certa é marcada quando o lote acabar
     print(f"{datetime.now():%H:%M:%S} · análise automática: {len(cards)} card(s) no filtro, {len(livres)} com a tag ({", ".join(sorted(config.ANALISTAS_LIBERADAS)) or "nenhuma"}), "
           f"{len(novos)} novo(s) para analisar")
     return _proximo_automatico() if novos and FILA.empty() else None  # analista pediu enquanto lia? ele vai primeiro
@@ -1172,7 +1190,11 @@ def situacao_auto():
             t = por_codigo.get(c["codigo"]) or {}
             cards.append({**c, **{k: t.get(k) for k in ("estado", "etapa", "erro", "inicio", "fim", "custo_rs", "situacao", "por")},
                           "esperando": c["codigo"] in AUTO["pendentes"]})
+        da_lista = {c["codigo"]: c for c in AUTO.get("lista") or []}
+        esperando = [{"codigo": k, **{c: (da_lista.get(k) or {}).get(c) for c in ("placa", "veiculo", "analistas")}}
+                     for k in AUTO["pendentes"]]
     return {"ligado": auto_ligado(), "lendo_lista": AUTO["lendo"], "pendentes": len(AUTO["pendentes"]),
+            "esperando": esperando, "agora": time.time(),
             "na_lista": AUTO["na_lista"], "novos_na_ultima": AUTO["novos"], "erro": AUTO["erro"],
             "ultima_lista": AUTO["ultima_lista"], "proxima": AUTO["proxima"] or None, "cards": cards}
 
@@ -1198,6 +1220,8 @@ def _trabalhador():
             del custo_ia.DESTA_EXECUCAO[:]  # o custo de cada card já foi para o resultado e para custos_ia.csv
         if TRABALHOS.get(pedido, {}).get("estado") == "rodando":
             _atualizar(pedido, estado="erro", etapa="", erro="parou sem resultado")
+        if "automático" in (TRABALHOS.get(pedido, {}).get("por") or []) and not AUTO["pendentes"]:
+            AUTO["proxima"] = time.time() + INTERVALO_AUTO  # lote acabou: espera 1 min antes de ler a lista de novo
 
 
 def _trabalho(chave):
@@ -1562,6 +1586,8 @@ class Pedido(BaseHTTPRequestHandler):
         if caminho == "/api/admin/reanalisar":
             cancelados = reanalisar_tudo()
             return self._enviar({"ok": True, "cancelados": cancelados, "auto": situacao_auto()})
+        if caminho == "/api/admin/limpar":
+            return self._enviar({"ok": True, "cancelados": limpar_fila(), "auto": situacao_auto()})
         if caminho == "/api/admin/revogar":
             nome = revogar_chave(str(dados.get("chave") or ""))
             if nome is None:
