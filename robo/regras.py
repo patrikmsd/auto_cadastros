@@ -285,7 +285,7 @@ def _ler_documentos(pasta_fotos, fotos):
     import cv2
     from rapidocr_onnxruntime import RapidOCR
 
-    from .ocr_teste import ler_imagem
+    from .ocr import ler_imagem
 
     ocr = RapidOCR()
     suspeitas = []

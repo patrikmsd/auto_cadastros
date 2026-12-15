@@ -8,7 +8,7 @@ import re
 
 import cv2
 
-from .ocr_teste import cpf_valido
+from .ocr import cpf_valido
 
 DATA = r"\d{2}/\d{2}/\d{4}"
 # campo → (regex do rótulo sem espaços, regex do valor)

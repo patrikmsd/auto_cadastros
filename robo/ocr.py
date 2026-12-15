@@ -3,7 +3,7 @@
 Lê as fotos de testes/amostras/<PLACA>, procura QR Code, CPF, placa, chassi e Renavam,
 e compara com os campos que o explorar.py salvou do card.
 
-Uso:  python -m robo.ocr_teste --placa ABC1D23
+Uso:  python -m robo.ocr --placa ABC1D23
 """
 import argparse
 import base64

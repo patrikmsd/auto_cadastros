@@ -12,7 +12,12 @@ documentos, usa IA (OpenAI `gpt-6-luna`) para fotos, FIPE, tabela e documentos, 
 | `python -m robo.lote` | Confere em lote os cards da semana no filtro das analistas (só leitura) |
 | `python -m robo.demo` | Um card, etapa por etapa, com painel ao vivo (http://127.0.0.1:8765). Grava só no card de teste `62qVR7BlEy` |
 | `python -m robo.painel robo/saida/<pasta>` | Revê uma execução gravada |
-| `comparar_*`, `ocr_teste`, `testar_casos`, `gpt`, `explorar` | Scripts de teste e comparação, fora do fluxo de produção |
+| `comparar_mistral`, `comparar_ocr_llm`, `testar_casos` | Comparações antigas (Mistral × RapidOCR, OCR × IA). Guardadas porque justificam a escolha do OCR de hoje; nada em produção chama |
+
+**`robo/ocr.py` é o OCR de produção** (RapidOCR local, de graça): `ler_imagem`, `cpf_valido`, `renavam_valido` e os
+regex de placa/chassi/CPF/renavam. Chamam-no `assistente`, `demo`, `gpt`, `regras`, `validar_docs` e `extrair`.
+Chamava-se `ocr_teste.py` até 15/12/2026 e o nome fazia parecer sobra de teste. `robo/mistral.py` é o OCR **pago** da
+Mistral, usado só pelo comparador. `gpt.py` e `explorar.py` também são de produção (IA e leitura do card).
 
 Rode sempre com `.venv\Scripts\python.exe` a partir da raiz, com `PYTHONIOENCODING=utf-8`.
 
@@ -117,6 +122,30 @@ Commitado na branch `regras-por-empresa`, a pedido ("sobe um commit com tudo que
   `escolha_tabela` 26, pré-preenchidas com a ANCORE em laranja) está em `Shared/padrao-dados-powercrm/`.
   Ida e volta testada numa cópia descartável da Valle: os 3 blocos entram, a empresa vai a 1.910 linhas e sobra
   **1 erro real** — `SP2 FORA` com 7 cidades e nenhuma tabela do CRM, o mesmo furo que a ANCORE tem.
+- **Faxina da raiz** (15/12): os 5 desenhos de fluxo que estavam soltos na raiz e em `docs/` foram para
+  `docs/diagramas/`; as versões antigas do mesmo desenho (`fluxo-cadastro-powercrm.drawio` e `-v2`) saíram, ficou só a
+  v3 com o nome limpo, e o `Cadastro processo.json` (que era um draw.io com extensão errada) virou
+  `cadastro-processo-original.drawio`. Saíram também `extensao.zip` (sai de novo compactando a pasta `extensao/`) e os
+  `__pycache__`. Nenhum código lia esses arquivos; `python -m robo.testar_feedback` continua 36/36.
+  As planilhas e PDFs têm de **continuar na raiz**: `robo/precos.py` procura `VALLE TABELA PREÇO *.pdf` ali e
+  `regras.py` procura as duas planilhas ali. Segunda rodada, a pedido ("pode tirar", "pode renomear", "faça um só"):
+  - **`robo/ocr_teste.py` → `robo/ocr.py`**, com os 17 `import` e as citações dos documentos ajustados. O nome antigo
+    fazia o OCR de produção parecer sobra de teste — tanto que ele entrou por engano numa lista de candidatos a
+    remoção. É ele quem lê CRLV, CNH e comprovante (RapidOCR local); `robo/mistral.py` é o OCR **pago** da Mistral,
+    usado só pelo comparador, e **fica onde está**: é o que justifica a escolha do OCR de hoje.
+  - **Os 4 manuais do `padrao/` viraram um: `padrao/MANUAL.md`** (1.018 → 474 linhas). Saíram
+    `PADRAO-DADOS-POR-EMPRESA.md`, `NOVA-EMPRESA-PASSO-A-PASSO.md`, `CRIAR-EMPRESA-DO-ZERO.md` e
+    `COMO-PADRONIZAR.md`, que explicavam a mesma coisa para três públicos e já tinham trecho vencido (a Valle
+    "herdando" da ANCORE, "nada está ligado no robô", `scripts/resolver_empresa.py`, que não existe). Cópia em
+    `Shared/padrao-dados-powercrm/MANUAL.md`. **Atenção:** o `AGENTS.md` do agente Cadastrador de Empresas ainda
+    manda ler os 3 manuais antigos pelo nome.
+  - `PROCESSOS CADASTRAIS DAS ASSOCIAÇÕES (1).docx` e `ESTADOS ACEITOS ARX.xlsx` **não foram apagados**, apesar de
+    autorizado: abertos antes de apagar, são fonte de regra, não sobra. O docx é o manual de processo das
+    associações (TABELAS, REGULAMENTO, ACEITAÇÃO, DENTRO/FORA/RIBEIRÃO PRETO, VENCIMENTOS, PENDÊNCIAS, VISTORIA) e
+    o xlsx tem 28 estados com `% de aumento de cota`. Foram para `docs/fontes/`.
+  - `README.md`: ganhou o mapa das pastas e a seção das duas fontes de regra (`padrao/` × planilha, com o
+    `regras_fonte=`). Antes não citava a pasta `padrao/` nenhuma vez. Corrigido também o `ANALISTAS_LIBERADAS`,
+    que no texto era só BARBARA e no código é `{"BARBARA", "CINTIA"}`.
 - Pendente do lado do negócio: calendário 2027 das duas, tabelas da `SP2 FORA`,
   24 linhas "lista PARCIAL", 4 ajustes "a confirmar" e `coberturas.csv` de ninguém. `regras.vencimento_liberado()`
   continua lendo `VENCIMENTOS DAS ASSOCIAÇÕES.xlsx` pela aba da **cooperativa do card** (MASTER, PLENA, 7 MARES),

@@ -430,7 +430,7 @@ def montar(pasta_card, r, codigo, segundos=None, custo=None):
     feitos = {c["nome"] for c in campos}
 
     # 1b) documentos pela IA (CNH, selfie, CRLV, comprovante) × card: Contato inteiro e dados do veículo
-    from .ocr_teste import cpf_valido
+    from .ocr import cpf_valido
 
     try:
         bruto = documentos_ia(pasta_card, imagens)
@@ -842,7 +842,7 @@ def miniatura(pedido, i):
     """Foto reduzida (260 px) do card em análise, para a animação da página."""
     import cv2
 
-    from .ocr_teste import ler_imagem
+    from .ocr import ler_imagem
 
     t = TRABALHOS.get(pedido) or {}
     arquivos = t.get("arquivos") or []
@@ -881,7 +881,7 @@ def reduzida(caminho, largura=220):
     """Foto do resultado reduzida (miniatura da central de fotos). Guarda na memória: a faixa pede todas de uma vez."""
     import cv2
 
-    from .ocr_teste import ler_imagem
+    from .ocr import ler_imagem
 
     if caminho not in _MINIATURAS:
         img = ler_imagem(caminho)
@@ -937,7 +937,7 @@ def tela(pedido, i):
     """Tela do CRM reduzida (só o topo), para a janelinha da página."""
     import cv2
 
-    from .ocr_teste import ler_imagem
+    from .ocr import ler_imagem
 
     telas = (TRABALHOS.get(pedido) or {}).get("telas") or []
     if not 0 <= i < len(telas):

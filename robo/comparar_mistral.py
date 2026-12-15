@@ -17,7 +17,7 @@ import cv2
 from . import config, custo_ia
 from .comparar_ocr_llm import norm
 from .mistral import ocr_mistral
-from .ocr_teste import ler_imagem
+from .ocr import ler_imagem
 
 GIROS = {0: None, 90: cv2.ROTATE_90_CLOCKWISE, 180: cv2.ROTATE_180, 270: cv2.ROTATE_90_COUNTERCLOCKWISE}
 PESSOAIS = {"nome", "cpf", "nascimento", "validade", "registro_cnh", "endereco", "bairro", "cep"}

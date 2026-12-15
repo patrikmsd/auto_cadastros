@@ -51,7 +51,7 @@ def _data(t):
 
 def contas(doc, chave, valor, lido):
     """Erro de conta da leitura (texto) ou "" se fecha / não há conta para esse campo. lido = tudo que a IA leu do documento."""
-    from .ocr_teste import cpf_valido
+    from .ocr import cpf_valido
 
     if not valor:
         return ""
@@ -147,7 +147,7 @@ def ocr_da_imagem(pasta_card, rotulo, caminho, ocr):
         import cv2
         from rapidocr_onnxruntime import RapidOCR
 
-        from .ocr_teste import ler_imagem
+        from .ocr import ler_imagem
 
         img = ler_imagem(caminho)
         textos, leitor = [], RapidOCR()

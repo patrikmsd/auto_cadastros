@@ -80,7 +80,7 @@ def ocr_local():
     """Valores e tempo por documento com o pipeline atual do robô."""
     from rapidocr_onnxruntime import RapidOCR
 
-    from .ocr_teste import ler_imagem
+    from .ocr import ler_imagem
 
     saida = io.StringIO()
     t0 = time.time()

@@ -47,8 +47,8 @@ $env:PYTHONIOENCODING="utf-8"
 - A tela de administração fica em http://127.0.0.1:8780/admin e usa a senha `admin_senha` do `.env`. Por ela se
   criam as chaves dos analistas e se acompanham a fila, a análise automática, o terminal e as observações dos analistas.
 - O robô entra sozinho no PowerCRM com o `login` e o `password` do `.env` e escolhe a empresa.
-- Com a fila vazia, ele **analisa sozinho** os cards do filtro que têm **só a tag da BARBARA** (fixo em
-  `robo/config.py`, `ANALISTAS_LIBERADAS`, durante o teste oficial; card sem tag ou de outra analista é pulado). O filtro pega os
+- Com a fila vazia, ele **analisa sozinho** os cards do filtro que têm **só a tag de uma analista liberada**
+  (hoje BARBARA e CINTIA, fixo em `robo/config.py`, `ANALISTAS_LIBERADAS`; card sem tag ou de outra analista é pulado). O filtro pega os
   cards criados desde 01/01/2020 (dá para mudar com `filtro_desde=` no `.env`), com as tags PENDENCIAS LEVES ou
   CADASTRO COMPLETO e vistoria Em aprovação ou Retornada. A análise automática pode ser desligada na tela /admin.
 - `--local` atende só este PC, sem receber conexões da rede. `Ctrl+C` encerra.
@@ -97,11 +97,41 @@ A porta 8780 é HTTP sem criptografia: **use só na rede interna, nunca aberta p
 
 ---
 
-## Arquivos de regras (na raiz)
+## 3. Como as pastas estão organizadas
+
+| Pasta | O que tem dentro |
+|---|---|
+| `robo/` | o robô. `assistente.py` é a produção; `ocr.py` é o OCR local (RapidOCR, de graça); `explorar.py` lê o card; `gpt.py` fala com a IA; `regras.py` e `decidir_tabela.py` aplicam as regras |
+| `padrao/` | **as regras de cada empresa em CSV** e o validador. Comece por [`padrao/MANUAL.md`](padrao/MANUAL.md) |
+| `extensao/` | a extensão do Chrome que mostra o resultado dentro do card |
+| `servidor/` | o instalador do serviço no Ubuntu |
+| `testes/amostras/` | vistorias reais usadas nos testes (fora do Git) |
+| `docs/` | o diagnóstico do feedback das analistas, os desenhos de fluxo (`docs/diagramas/`) e os documentos de origem das regras (`docs/fontes/`) |
+
+## 4. Regras de cadastro: duas fontes
+
+Desde 15/12/2026 as regras de cada empresa vivem em **`padrao/empresas/<empresa>/regras/*.csv`** — 10 arquivos
+(aceitação, preços, cotas, tabelas do CRM, regional, escolha de tabela, exceções, ajustes, vencimentos, coberturas)
+mais um `config.yaml` com o nome exato que o robô clica na tela "selecione a empresa".
+
+Quem escolhe a fonte é o `regras_fonte=` do `.env`:
+
+| Valor | O que faz |
+|---|---|
+| `auto` (padrão) | usa os CSV e, em qualquer problema, **volta sozinho** para a planilha antiga, com aviso no log |
+| `padrao` | obriga os CSV: o card dá erro em vez de conferir com regra pela metade |
+| `planilha` | comportamento de antes dos CSV |
+
+Criar uma empresa nova são quatro comandos e uma planilha em Excel que o gestor dela preenche.
+Tudo explicado em **[`padrao/MANUAL.md`](padrao/MANUAL.md)**, inclusive o que precisa ser levantado e com quem.
+
+### Arquivos que o código procura **na raiz, pelo nome**
+
+Não podem ser movidos nem renomeados.
 
 | Arquivo | Para quê | Quando mudar |
 |---|---|---|
-| `BASE REGRAS ROBO CADASTRO.xlsx` | Regras de cadastro (vão para a IA e para as conferências) | Troque o arquivo, com o mesmo nome. Ele é lido a cada card |
-| `VENCIMENTOS DAS ASSOCIAÇÕES*.xlsx` | Dia de vencimento liberado por associação | Troque o arquivo, mantendo o começo do nome. Ele é lido a cada card |
+| `BASE REGRAS ROBO CADASTRO.xlsx` | A fonte antiga das regras, e o paraquedas do `regras_fonte=auto` | Troque o arquivo, com o mesmo nome. Ele é lido a cada card |
+| `VENCIMENTOS DAS ASSOCIAÇÕES*.xlsx` | Dia de vencimento liberado, pela aba da **cooperativa do card** (o bloco `vencimentos` do padrão ainda só alimenta o prompt) | Troque o arquivo, mantendo o começo do nome. Ele é lido a cada card |
 | `VALLE TABELA PREÇO DENTRO/FORA *.pdf` | Mensalidade por faixa de valor. O nome é "VALLE", mas o conteúdo é o da ANCORE | Troque o PDF, mantendo o começo do nome. O robô percebe e lê de novo sozinho |
 | `TABELA ACEITAÇÃO ANCORE 2026 - *.pdf` | Tabela de aceitação. A IA lê o texto dela em `robo/regras/tabela_aceitacao_22-05-2026.txt` | **Manual:** refaça o `.txt` a partir do PDF novo e atualize o nome em `ACEITACAO` (`robo/decidir_tabela.py`) |

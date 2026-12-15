@@ -77,7 +77,7 @@ def ocr_documentos(pasta_card, pasta_fotos):
     import cv2
     from rapidocr_onnxruntime import RapidOCR
 
-    from .ocr_teste import PADROES, cpf_valido, ler_imagem, renavam_valido, valores_do_card
+    from .ocr import PADROES, cpf_valido, ler_imagem, renavam_valido, valores_do_card
 
     card = valores_do_card(pasta_card)
     linha("Campos do card para comparar", ", ".join(f"{k}={v}" for k, v in card.items()) or "nenhum (placa/chassi/renavam vazios)")
@@ -175,7 +175,7 @@ def propor_preenchimento(card, pasta_card, ocr):
         from rapidocr_onnxruntime import RapidOCR
 
         from . import extrair
-        from .ocr_teste import ler_imagem
+        from .ocr import ler_imagem
 
         motor = extrair.campos_crlv(RapidOCR(), ler_imagem(d["arquivo"]))[0].get("motor")
         if motor:
@@ -239,7 +239,7 @@ def propor_contato(card, pasta_card, ocr):
     from rapidocr_onnxruntime import RapidOCR
 
     from . import extrair
-    from .ocr_teste import ler_imagem
+    from .ocr import ler_imagem
 
     atuais = {c["nome"]: c["valor"] for c in json.loads((pasta_card / "card_contato.json").read_text(encoding="utf-8")) if c["nome"]}
     propostas, faltas, motor = [], [], RapidOCR()

@@ -68,7 +68,7 @@ def perguntar_gpt(tarefa, texto, imagens=(), modelo=None, detalhe="high", esforc
         if tipo == "png":  # PNG do app CDT tem fundo transparente: a IA vê tudo preto. Põe fundo branco.
             import cv2
 
-            from .ocr_teste import ler_imagem
+            from .ocr import ler_imagem
 
             b64 = base64.b64encode(cv2.imencode(".png", ler_imagem(img))[1].tobytes()).decode()
         else:
@@ -91,7 +91,7 @@ def main():
     if args.desvirar:
         import cv2
 
-        from .ocr_teste import ler_imagem
+        from .ocr import ler_imagem
 
         girada = config.PASTA_SAIDA / "chassi_desvirado.jpg"  # imwrite não aceita caminho com acento: grava os bytes
         girada.write_bytes(cv2.imencode(".jpg", cv2.rotate(ler_imagem(fotos[0]), cv2.ROTATE_180))[1].tobytes())

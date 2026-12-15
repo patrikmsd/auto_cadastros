@@ -16,7 +16,7 @@ Reproduzido com as funções reais (`.venv`, sem IA):
 1. Entrada: fila → Playwright abre o CRM (só leitura, `sessao.proteger`) → `explorar.buscar_card` → `ler_card` grava `card_contato.json`,
    `card_cotacoes.json`, `rede_json.json` e baixa as fotos (`fotos.json`).
 2. Conferência (`robo/lote.py:130-217`, `conferir_card`):
-   - OCR local RapidOCR nas fotos de documento: `demo.ocr_documentos` (`robo/demo.py:75-141`), com regex de placa, chassi, CPF e renavam (`robo/ocr_teste.py:20-26`) × card.
+   - OCR local RapidOCR nas fotos de documento: `demo.ocr_documentos` (`robo/demo.py:75-141`), com regex de placa, chassi, CPF e renavam (`robo/ocr.py:20-26`) × card.
    - IA nas fotos (uma chamada por foto): `analisar_fotos.analisar` + `resumir` (`robo/analisar_fotos.py:23-46`, `92-155`).
    - FIPE oficial do mês da cotação + luna decide a versão: `fipe.conferir` (`robo/fipe.py:212-396`).
    - IA decide a tabela: `decidir_tabela.perguntar_ao_modelo` + `conferir` (`robo/decidir_tabela.py:255-290`).
@@ -48,7 +48,7 @@ Reproduzido com as funções reais (`.venv`, sem IA):
 
 **Regra fixa no código × decisão do LLM**
 - Regra fixa: toda comparação de `montar`, `regras.verificar`, `_itens_ocr`, a eliminação de versões da FIPE (`fipe.py:265-344`), `validar_docs.contas`,
-  os dígitos verificadores (`incertezas.py`, `ocr_teste.py:43-57`) e o vencimento.
+  os dígitos verificadores (`incertezas.py`, `ocr.py:43-57`) e o vencimento.
 - O LLM decide: o que cada foto é e a leitura dos documentos (`PERGUNTA_DOCS`, JSON livre via `json_object`, `gpt.py:62-77`, **sem schema**),
   a análise de cada foto (`analisar_fotos.PERGUNTA`, também **sem schema**), a versão da FIPE (`fipe.SISTEMA`/`ESQUEMA`, `fipe.py:399-423`, com schema
   `json_schema` em `gpt.py:51-56`, não estrito), a tabela (`decidir_tabela.ESQUEMA`) e a comparação dos documentos (`ESQUEMA_DOCS`).
@@ -75,13 +75,13 @@ Classificação: FD = FALSO_DIVERGENTE · EI = ERRO_IA · NC = CAMPO_NAO_CONFERI
 | 6 | CNX9282 (gEBx4vNNDb) | Modelo | FD | Card "Palio ED 1.0 mpi 2p e 4p" = IA/FIPE idêntico, mas o campo herda o ALERTA da FIPE (`assistente.py:367`); `fipe_igual_confere` só corrige o Código FIPE (`:953`) | Modelo: card igual à versão escolhida/oficial (`fipe._norm`) → "ok", com a dúvida na nota; estender `fipe_igual_confere` ao `vhclModel` | P | alta |
 | 7 | FHQ6J70 (REQaWPVbEB) | E-mail | NC+RN | E-mail não conferido (nenhum código usa `clntEmail`) | Validador por código (ver G4) | P | alta |
 | 8 | FLK6D15 (r2xLpylv2l) | Marca | FD | `_so_letras` não tira acento: `CITROËN` ≠ `CITROEN` (reproduzido) | Normalização de marca (G1) | P | alta |
-| 9 | UUP4G67 (lDe1LnyaDO) | Renavam | FD? | Comparação exata do OCR (`demo.py:121`) com o regex `\d{9,11}` (`ocr_teste.py:25`). O 062074440 **fecha** o dígito verificador; o "41900" do card não fecha e é curto demais para renavam | Comparar renavam por dígitos com zeros à esquerda (`zfill(11)`); renavam do card que não fecha o dígito → aviso próprio | P | **baixa**: um "41900" no card não bate com "está correto". Pode ser leitura errada do campo pela extensão. Precisa do `card_cotacoes.json` |
+| 9 | UUP4G67 (lDe1LnyaDO) | Renavam | FD? | Comparação exata do OCR (`demo.py:121`) com o regex `\d{9,11}` (`ocr.py:25`). O 062074440 **fecha** o dígito verificador; o "41900" do card não fecha e é curto demais para renavam | Comparar renavam por dígitos com zeros à esquerda (`zfill(11)`); renavam do card que não fecha o dígito → aviso próprio | P | **baixa**: um "41900" no card não bate com "está correto". Pode ser leitura errada do campo pela extensão. Precisa do `card_cotacoes.json` |
 | 10 | FNO7D88 (8D404vwjDP) | Dia de vencimento | RN | Planilha desatualizada: a aba ANCORE termina em `22/10/2026 → 10/12`. Em 19/11 deveria existir `10/11/2026 → 25/12` (é o padrão das outras linhas). `vencimento_liberado` usa a última linha ≤ hoje sem avisar que a planilha "acabou" | (a) Atualizar a planilha (dado); (b) aviso quando a última liberação tiver mais de 16 dias; (c) data de referência: vistoria/cotação (ver perguntas) | P | alta |
 | 11 | JKB1389 (lDzj7R5GDO) | E-mail | RN | Não conferido | G4: acento, espaço, sem "@", domínio (lista + "gmail.con" etc.) | P | alta |
 | 12 | JKB1389 | Telefone | FD+RN | Exige o número nos documentos (`assistente.py:325-327`) | G4: preenchido e não placeholder → ok "informado pelo consultor"; placeholder → diverge | P | alta |
 | 13 | QBJ5F75 (pDMBwmkZ2O) | Vistoria em oficina | EX | Não existe (nenhum código sobre oficina) | Pergunta à Barbara. Se for para fazer: campo `local_da_foto` (oficina/rua/garagem) na `PERGUNTA` → alerta | M | — |
 | 14 | UHA8I52 (GDK8n3yK2Q) | Mensalidade/brindes | EX | A mensalidade só é conferida na tabela 01 (`regras.py:80-105`); brindes não existem no código | Pergunta à Barbara (de onde vem a regra dos brindes × laudo) | G | — |
-| 15 | FRT3D50 (9onmlaOJEX) | Chassi incompleto na foto | VV+NC | O OCR só aceita chassi com 17 caracteres (`ocr_teste.py:23`): com um faltando, não acha nada e não avisa. `chassi_visivel` da IA não é usado | Foto "Número do chassi": pedir `chassi_visivel` + `caracteres_legiveis`/`completo`; menos de 17 ou diferente do card → "conferir: chassi incompleto na foto" | M | média |
+| 15 | FRT3D50 (9onmlaOJEX) | Chassi incompleto na foto | VV+NC | O OCR só aceita chassi com 17 caracteres (`ocr.py:23`): com um faltando, não acha nada e não avisa. `chassi_visivel` da IA não é usado | Foto "Número do chassi": pedir `chassi_visivel` + `caracteres_legiveis`/`completo`; menos de 17 ou diferente do card → "conferir: chassi incompleto na foto" | M | média |
 | 16 | FGS6A56 (pDMB3yaj2O) | Vidros abertos | VV | `PERGUNTA` só pergunta dano em vidro (`analisar_fotos.py:25-26`, `38-39`) | Campo `vidros_abertos: [{vidro, certeza}]` + alerta no resultado | P-M | alta |
 | 17 | FGS6A56 | Placa Mercosul × antiga | VV+RN | `placa_visivel` existe (`analisar_fotos.py:34`), mas o cruzamento só compara igualdade (`analisar_fotos.py:132-135`) e é só ALERTA na conferência geral | Pedir `modelo_placa: mercosul/antiga` na foto; código: a placa da foto convertida (antiga↔Mercosul: 2º dígito 0-9 ↔ A-J) = placa do card e com padrão diferente → divergência "placa física no padrão antigo" | M | média |
 | 18 | FGS6A56 | Dia de vencimento | RN | O mesmo do #10. Mais isto: ao escolher 25 no lugar do 10 sugerido, a extensão pinta "diverge" (`conteudo.js:103`) | #10 + na extensão: valor diferente da sugestão, mas também liberado, não vira "diverge" | P | alta |

@@ -10,7 +10,7 @@ import urllib.request
 import cv2
 
 from . import config, custo_ia
-from .ocr_teste import ler_imagem
+from .ocr import ler_imagem
 
 MODELO = config.ENV.get("mistral_modelo", "mistral-ocr-latest")
 
