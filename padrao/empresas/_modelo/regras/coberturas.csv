@@ -1,0 +1,5 @@
+empresa_slug,plano,cobertura,incluida,limite,observacao
+nova-empresa,OURO,COLISAO,SIM,,exemplo - apagar
+nova-empresa,OURO,CARRO RESERVA,SIM,30 diarias se PT ou roubo,exemplo - apagar
+nova-empresa,BRONZE,COLISAO,NAO,,exemplo - apagar
+nova-empresa,FLAT,PERDA TOTAL,NAO,,exemplo - apagar

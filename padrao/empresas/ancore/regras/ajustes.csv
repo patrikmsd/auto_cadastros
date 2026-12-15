@@ -1,0 +1,19 @@
+empresa_slug,id,fonte,a_quem_vale,campo,operacao,valor,inicio,fim,status,observacao
+ancore,1,Gestores (diferença CRM × PDF),"Moto (todas as faixas, Dentro e Fora)",mensalidade,somar,5,,,APROVADO P/ TESTE,Visto em 2 cards (CG 150 e CG 160)
+ancore,2,Gestores (diferença CRM × PDF),Leves Fora,mensalidade,somar,6,,,A CONFIRMAR NOS TESTES,Visto em 1 card (faixa R$30–35 mil)
+ancore,3,DOC,"Fusion 2013+, Jeep Commander, Ford Territory",mensalidade,subtrair,10,,,A CONFIRMAR NOS TESTES,Sem cobertura de periféricos; tabelas próprias 13–16
+ancore,4,Usuário,"Moto normal com valor de R$30.000,01 a R$90.000",cota__pct,substituir,0.1,,,APROVADO,Não vale para moto especial
+ancore,5,Tabela de preço,Moto especial,cota_minima_rs,minimo,2000,,,APROVADO,Tabela 23 (15%)
+ancore,6,DOC,Motos nas cidades SP FORA,mensalidade,somar,20,,,APROVADO,Produto SGA: ARX - TAXA DE RISCO SP DE R$20
+ancore,7,DOC,Todos exceto caminhão nas cidades SP2 FORA,mensalidade,somar,10,,,APROVADO,Rastreador obrigatório: todas as motos e carros ≥ R$75 mil
+ancore,8,DOC,"Motos SP, intervalo 120cc a 1300cc",mensalidade,somar,30,,,A CONFIRMAR NOS TESTES,Tabela específica SP; +R$70 a cada 100cc
+ancore,9,DOC,Motos nas cidades de Ribeirão Preto,taxa_administrativa,subtrair,20,,,APROVADO,"Rastreador obrigatório; no SGA retirar 'BASE FORA RATEIO' R$7,50"
+ancore,10,DOC (informativo Diuliane),"Natal, Extremoz, Ceará-Mirim, S. José de Mipibu, Macaíba, Goianinha, Parnamirim, S. Gonçalo do Amarante",mensalidade,subtrair,20,,,APROVADO,Exige print da autorização; pode somar com consultoria
+ancore,11,DOC,Regional Dourados,mensalidade,somar,até 25.00,,2026-09-16,ENCERRADO,Aumento retirado a partir de 16/09/2026
+ancore,12,DOC,Regional Dourados,adesao,somar,100,,,APROVADO,Produto adicional 'RECORRÊNCIA DOURADOS'
+ancore,13,DOC,Plano Bronze (Dentro e Fora),produto,incluir,Terceiros 50 mil = 10.00,,,APROVADO,
+ancore,14,DOC,"6 consultores Adarco/Solidy (Ceilândia, Planaltina, Formosa)",cota__pct,somar,,2026-08-17,2026-10-31,APROVADO,Equalização com boleto anexado; migração mantém nível Ouro/Prata
+ancore,15,DOC,BYD (elétricos),rastreador,substituir,Adequação rastreador (somar à mensalidade),,,APROVADO,Registrar motivo nas observações do SGA
+ancore,16,Planilha Estados Aceitos,Estados com '+1% em cima da tabela',cota__pct,somar,,,,A CONFIRMAR COMO APLICA,Regionais PE e SP FORA no CRM mostram o mesmo % da FORA
+ancore,17,DOC,Rastreador obrigatório,rastreador,exigir,35.00,,,APROVADO,Motos > 501cc; motos especiais > R$30 mil; leves/pick-ups/caminhões/implementos > R$150 mil; cavalo+agregado > R$150 mil
+ancore,18,DOC,"Recuperado de sinistro, chassi remarcado, leilão",valor_protegido,percentual,-30% da FIPE,,,APROVADO,Aplicar no SGA após exportar

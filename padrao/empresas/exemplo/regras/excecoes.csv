@@ -1,0 +1,4 @@
+empresa_slug,caso,conflito,decisao,fonte,decidido_em
+exemplo,MODELO FORA DA LISTA,O card diz que o modelo e normal e a aceitacao nao lista o modelo,Vale a tabela de aceitacao: negar e pedir analise do gestor,EXEMPLO FICTICIO,2026-12-01
+exemplo,ANO LIMITE,Veiculo esta um ano fora da faixa aceita,Negar; so o gestor libera por escrito no card,EXEMPLO FICTICIO,2026-12-01
+exemplo,CIDADE NAO LISTADA,Cidade nao aparece em regional.csv mas o estado aparece,Vale a regra do estado,EXEMPLO FICTICIO,2026-12-01

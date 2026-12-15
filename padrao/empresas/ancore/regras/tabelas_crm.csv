@@ -1,0 +1,86 @@
+empresa_slug,regional,codigo,nome,cota_pct,cota_obs,variacao,situacao
+ancore,DENTRO,01,LEVES,0.04,,,lista completa
+ancore,DENTRO,01,LEVES,0.07,,HÍBRIDO,lista completa
+ancore,DENTRO,02,LEVES,0.06,,,lista completa
+ancore,DENTRO,03,"TAXI, UBER E OUTROS",0.06,,,lista completa
+ancore,DENTRO,03,"TAXI, UBER E OUTROS",0.08,,,lista completa
+ancore,DENTRO,04,PICK-UPS,0.07,,HÍBRIDO,lista completa
+ancore,DENTRO,04,PICK-UPS FLEX,0.06,,,lista completa
+ancore,DENTRO,05,PICK-UPS DIESEL,0.07,,,lista completa
+ancore,DENTRO,06,MOTOCICLETAS (CC),,fixo por cc,,lista completa
+ancore,DENTRO,07,ESPECIAL LEVES,0.08,,,lista completa
+ancore,DENTRO,08,ESPECIAL PICK-UPS,0.08,,,lista completa
+ancore,DENTRO,10,FLAT MOTOCICLETAS (CC),,fixo por cc,,lista completa
+ancore,DENTRO,12,IMPLEMENTO - REBOQUE E SEMI-REBOQUE,0.05,,,lista completa
+ancore,DENTRO,13,LEVES FUSION A PARTIR 2013,0.06,,,lista completa
+ancore,DENTRO,14,JEEP COMMANDER FLEX,0.06,,,lista completa
+ancore,DENTRO,15,JEEP COMMANDER DIESEL,0.07,,,lista completa
+ancore,DENTRO,16,FORD TERRITORY FLEX,0.06,,,lista completa
+ancore,DENTRO,17,CAMINHÕES,0.05,,,lista completa
+ancore,DENTRO,17,CAMINHÕES,0.05,,URBANO,lista completa
+ancore,DENTRO,18,ESPECIAL LEVES,0.1,,,lista completa
+ancore,DENTRO,19,ESPECIAL PICK-UPS,0.1,,,lista completa
+ancore,DENTRO,20,"TAXI, UBER E OUTROS PICK-UPS FLEX",0.08,,,lista completa
+ancore,DENTRO,21,TAXI/UBER ESPECIAL LEVES,0.08,,,lista completa
+ancore,DENTRO,22,TAXI/UBER ESPECIAL PICK-UPS,0.08,,,lista completa
+ancore,DENTRO,23,ESPECIAL MOTO,0.15,,,lista completa
+ancore,DENTRO,24,CAMINHÕES FLAT,,,,lista completa
+ancore,DENTRO,25,CAMINHÕES FLAT,,,URBANO,lista completa
+ancore,DENTRO,99,FLAT LEVES E PICK-UPS,0.04,,,lista completa
+ancore,FORA,01,LEVES,0.05,,,lista completa
+ancore,FORA,01,LEVES,0.08,,HÍBRIDO,lista completa
+ancore,FORA,02,LEVES,0.07,,,lista completa
+ancore,FORA,03,"TAXI, UBER E OUTROS",0.07,,,lista completa
+ancore,FORA,03,"TAXI, UBER E OUTROS",0.08,,,lista completa
+ancore,FORA,04,PICK-UPS,0.08,,HÍBRIDO,lista completa
+ancore,FORA,04,PICK-UPS FLEX,0.07,,,lista completa
+ancore,FORA,05,PICK-UPS DIESEL,0.08,,,lista completa
+ancore,FORA,06,MOTOCICLETAS (CC),,fixo por cc,,lista completa
+ancore,FORA,07,ESPECIAL LEVES,0.08,,,lista completa
+ancore,FORA,08,ESPECIAL PICK-UPS,0.08,,,lista completa
+ancore,FORA,10,FLAT MOTOCICLETAS (CC),,fixo por cc,,lista completa
+ancore,FORA,12,IMPLEMENTO - REBOQUE E SEMI-REBOQUE,0.05,,,lista completa
+ancore,FORA,13,LEVES FUSION A PARTIR 2013,0.07,,,lista completa
+ancore,FORA,14,JEEP COMMANDER FLEX,0.07,,,lista completa
+ancore,FORA,15,JEEP COMMANDER DIESEL,0.08,,,lista completa
+ancore,FORA,16,FORD TERRITORY FLEX,0.07,,,lista completa
+ancore,FORA,17,CAMINHÕES,0.05,,,lista completa
+ancore,FORA,17,CAMINHÕES,0.05,,URBANO,lista completa
+ancore,FORA,18,ESPECIAL LEVES,0.1,,,lista completa
+ancore,FORA,19,ESPECIAL PICK-UPS,0.1,,,lista completa
+ancore,FORA,20,"TAXI, UBER E OUTROS PICK-UPS FLEX",0.08,,,lista completa
+ancore,FORA,21,TAXI/UBER ESPECIAL LEVES,0.08,,,lista completa
+ancore,FORA,22,TAXI/UBER ESPECIAL PICK-UPS,0.08,,,lista completa
+ancore,FORA,23,ESPECIAL MOTO,0.15,,,lista completa
+ancore,FORA,24,CAMINHÕES FLAT,,,,lista completa
+ancore,FORA,25,CAMINHÕES FLAT,,,URBANO,lista completa
+ancore,FORA,99,FLAT LEVES E PICK-UPS,0.04,,,lista completa
+ancore,CAMINHÕES,12,IMPLEMENTO - REBOQUE E SEMI-REBOQUE,0.05,,,lista completa
+ancore,CAMINHÕES,17,CAMINHÕES,0.05,,,lista completa
+ancore,CAMINHÕES,17,CAMINHÕES,0.05,,URBANO,lista completa
+ancore,CAMINHÕES,24,CAMINHÕES FLAT,,,,lista completa
+ancore,CAMINHÕES,25,CAMINHÕES FLAT,,,URBANO,lista completa
+ancore,PERNAMBUCO,01,LEVES,0.05,,,lista PARCIAL – completar
+ancore,PERNAMBUCO,01,LEVES,0.08,,HÍBRIDO,lista PARCIAL – completar
+ancore,PERNAMBUCO,02,LEVES,0.07,,,lista PARCIAL – completar
+ancore,PERNAMBUCO,03,"TAXI, UBER E OUTROS",0.07,,,lista PARCIAL – completar
+ancore,PERNAMBUCO,03,"TAXI, UBER E OUTROS",0.08,,,lista PARCIAL – completar
+ancore,PERNAMBUCO,04,PICKUPS,0.08,,HÍBRIDO,lista PARCIAL – completar
+ancore,PERNAMBUCO,04,PICKUPS FLEX,0.07,,,lista PARCIAL – completar
+ancore,PERNAMBUCO,05,PICK-UPS DIESEL,0.08,,,lista PARCIAL – completar
+ancore,SP FORA,01,LEVES,0.05,,,lista PARCIAL – completar
+ancore,SP FORA,01,LEVES,0.08,,HÍBRIDO,lista PARCIAL – completar
+ancore,SP FORA,02,LEVES,0.07,,,lista PARCIAL – completar
+ancore,SP FORA,03,"TAXI, UBER E OUTROS",0.07,,,lista PARCIAL – completar
+ancore,SP FORA,03,"TAXI, UBER E OUTROS",0.08,,,lista PARCIAL – completar
+ancore,SP FORA,04,PICKUPS,0.08,,HÍBRIDO,lista PARCIAL – completar
+ancore,SP FORA,04,PICKUPS FLEX,0.07,,,lista PARCIAL – completar
+ancore,SP FORA,05,PICK-UPS DIESEL,0.08,,,lista PARCIAL – completar
+ancore,RIBEIRÃO PRETO,01,LEVES,0.06,,,lista PARCIAL – completar
+ancore,RIBEIRÃO PRETO,01,LEVES,0.08,,HÍBRIDO,lista PARCIAL – completar
+ancore,RIBEIRÃO PRETO,02,LEVES,0.08,,,lista PARCIAL – completar
+ancore,RIBEIRÃO PRETO,03,"TAXI, UBER E OUTROS",0.08,,,lista PARCIAL – completar
+ancore,RIBEIRÃO PRETO,04,PICKUPS FLEX,0.08,,,lista PARCIAL – completar
+ancore,RIBEIRÃO PRETO,04,PICKUPS FLEX,0.08,,HÍBRIDO,lista PARCIAL – completar
+ancore,RIBEIRÃO PRETO,05,PICK-UPS DIESEL,0.08,,,lista PARCIAL – completar
+ancore,RIBEIRÃO PRETO,06,MOTOCICLETAS (CC),,fixo por cc,,lista PARCIAL – completar

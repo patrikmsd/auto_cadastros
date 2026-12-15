@@ -1,0 +1,7 @@
+empresa_slug,caso,conflito,decisao,fonte,decidido_em
+ancore,BYD KING,DOC: Normal · Tabela: não listado,Segue a Tabela de Aceitação → FLAT (99),Usuário 28/10/2026,2026-10-28
+ancore,GEELY EX5,DOC: Especial · Tabela: só EX2,Segue o DOC → ESPECIAL (07),Usuário 28/10/2026,2026-10-28
+ancore,Motos Shineray/SBM/Avelloz 50cc,DOC: sem placa vai p/ Flat · Tabela: só emplacada,Só aceita EMPLACADA; sem placa = recusar,Usuário 28/10/2026,2026-10-28
+ancore,Veículo com mais de 20 anos (caminhão 30),Tabela p.1: Flat com autorização · p.5: não aceito,FLAT (99) com print de autorização da diretoria; sem print = pendente,Usuário 28/10/2026,2026-10-28
+ancore,"Fusion 2013+, Commander, Territory",DOC: R$10 mais barata · Tabela: sem a observação,Tabelas próprias no CRM (13–16),Tabelas do CRM,
+ancore,Cilindrada da moto,Nome do modelo × cc real,Vale o número do nome do modelo (CG 160 = faixa 151–160cc),Usuário 28/10/2026,2026-10-28

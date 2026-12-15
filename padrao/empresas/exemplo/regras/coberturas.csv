@@ -1,0 +1,13 @@
+empresa_slug,plano,cobertura,incluida,limite,observacao
+exemplo,OURO,COLISAO,SIM,100% da FIPE,
+exemplo,OURO,ROUBO E FURTO,SIM,100% da FIPE,
+exemplo,OURO,CARRO RESERVA,SIM,30 diarias se perda total ou roubo,
+exemplo,OURO,VIDROS,SIM,sem limite de uso,
+exemplo,PRATA,COLISAO,SIM,100% da FIPE,
+exemplo,PRATA,ROUBO E FURTO,SIM,100% da FIPE,
+exemplo,PRATA,CARRO RESERVA,SIM,15 diarias se perda total ou roubo,
+exemplo,PRATA,VIDROS,NAO,,contratar a parte
+exemplo,BRONZE,COLISAO,NAO,,so terceiros
+exemplo,BRONZE,ROUBO E FURTO,SIM,100% da FIPE,
+exemplo,BRONZE,CARRO RESERVA,NAO,,
+exemplo,BRONZE,VIDROS,NAO,,

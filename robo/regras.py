@@ -9,7 +9,7 @@ from datetime import date
 
 from openpyxl import load_workbook
 
-from . import config
+from . import config, regras_empresa
 
 PLANILHA = config.RAIZ / "BASE REGRAS ROBO CADASTRO.xlsx"
 UF = {"Acre": "AC", "Alagoas": "AL", "Amapá": "AP", "Amazonas": "AM", "Bahia": "BA", "Ceará": "CE", "Distrito Federal": "DF",
@@ -43,6 +43,9 @@ def reais(texto):
 
 
 def _regional_planilha():
+    """(UF, CIDADE sem acento) -> regra. A mesma fonte que foi para o prompt: CSV da empresa ou a planilha."""
+    if regras := regras_empresa.regras_da_empresa():
+        return {(str(uf), sem_acento(str(cidade))): str(regra) for uf, cidade, regra in regras.regional}
     wb = load_workbook(PLANILHA, read_only=True, data_only=True)
     linhas = list(wb["REGIONAL"].iter_rows(min_row=2, values_only=True))
     return {(str(uf), sem_acento(str(cidade))): str(regra) for nivel, uf, cidade, regra in linhas if nivel == "CIDADE"}
@@ -61,9 +64,16 @@ def data_do_card(card):
         return None
 
 
+def _antecipacao(resto):
+    """Linha marcada ANTECIPAÇÃO na planilha de vencimentos: exceção que só vale com autorização da diretoria.
+    Só a marcação curta ao lado da data conta; o parágrafo de instrução no meio da aba também diz 'antecipação'."""
+    return any("ANTECIPA" in sem_acento(str(c)).upper() and len(str(c).strip()) < 40 for c in resto if c)
+
+
 def vencimento_liberado(cooperativa, hoje=None):
     """Planilha VENCIMENTOS DAS ASSOCIAÇÕES: aba da associação (ANCORE, VALLE...), última DATA LIBERAÇÃO ≤ hoje.
-    Devolve (dia "10"/"25", "25/11", data da linha) ou None."""
+    Linha marcada ANTECIPAÇÃO não é o vencimento liberado do período: é exceção, só com autorização da diretoria.
+    Devolve (dia "10"/"25", "25/11", data da linha[, nota]) ou None."""
     if not VENCIMENTOS:
         return None
     hoje = hoje or date.today()
@@ -71,8 +81,11 @@ def vencimento_liberado(cooperativa, hoje=None):
     aba = next((n for n in wb.sheetnames if sem_acento(n) in sem_acento(cooperativa)), None)
     if not aba:
         return None
-    escolhida, linhas = None, []
-    for liberacao, venc, *_ in wb[aba].iter_rows(min_row=2, values_only=True):
+    escolhida, linhas, excecoes = None, [], []
+    for linha in wb[aba].iter_rows(min_row=2, values_only=True):
+        if len(linha) < 2:  # aba com linha vazia (PLENA, 7 MARES) devolve tupla curta
+            continue
+        liberacao, venc, resto = linha[0], linha[1], linha[2:]
         if liberacao is None or venc is None:
             continue
         if isinstance(liberacao, str):  # na aba ANCORE as datas estão como texto "10/01/2026"
@@ -84,9 +97,14 @@ def vencimento_liberado(cooperativa, hoje=None):
         liberacao = liberacao.date() if hasattr(liberacao, "date") else liberacao
         if not isinstance(liberacao, date):
             continue
-        linhas.append((liberacao, str(venc)))
+        # "25/02" digitado sem o ano vira data no Sheets (MASTER, PLENA: 2025-02-25). Vale o dia e o mês, não o ano.
+        venc = f"{venc:%d/%m}" if hasattr(venc, "year") else str(venc)
+        if _antecipacao(resto):  # exceção: fora do calendário normal e fora do padrão mensal deduzido
+            excecoes.append((liberacao, venc))
+            continue
+        linhas.append((liberacao, venc))
         if liberacao <= hoje and (escolhida is None or liberacao > escolhida[2]):
-            escolhida = (str(venc).split("/")[0], str(venc), liberacao)
+            escolhida = (venc.split("/")[0], venc, liberacao)
     # planilha que acabou (última liberação há mais de 16 dias e nenhuma futura): segue o padrão mensal dela.
     # Ex.: ANCORE termina em 22/10/2026 → 10/12; em 19/11 o liberado é 10/11 → 25/12 (o que a Barbara usa)
     if escolhida and (hoje - escolhida[2]).days > 16 and not any(lib > hoje for lib, _ in linhas):
@@ -95,6 +113,11 @@ def vencimento_liberado(cooperativa, hoje=None):
             lib, venc = deduzida
             return (venc.split("/")[0], venc, lib, f"deduzido: a planilha de vencimentos termina em {escolhida[2]:%d/%m/%Y}; "
                     f"seguindo o padrão dela, desde {lib:%d/%m/%Y} o liberado é {venc}. Atualize a planilha")
+    # antecipação aberta depois da última liberação normal: o analista precisa saber que ela existe
+    aberta = max((e for e in excecoes if e[0] <= hoje), default=None)
+    if escolhida and aberta and aberta[0] > escolhida[2]:
+        return escolhida + (f"a planilha marca ANTECIPAÇÃO desde {aberta[0]:%d/%m/%Y} → {aberta[1]}, "
+                            "que só vale com autorização da diretoria anexada ao contrato",)
     return escolhida
 
 

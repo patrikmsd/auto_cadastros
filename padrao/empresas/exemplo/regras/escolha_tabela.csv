@@ -1,0 +1,9 @@
+empresa_slug,ordem,criterio,condicao,tabela_ou_acao,fonte
+exemplo,1,REGIONAL,Cidade de circulacao esta na lista DENTRO (regras/regional.csv),Regional DENTRO,EXEMPLO FICTICIO
+exemplo,2,REGIONAL,Cidade ou estado esta na lista FORA,Regional FORA,EXEMPLO FICTICIO
+exemplo,3,REGIONAL,Estado nao aparece em regional.csv,NEGAR - area nao autorizada,EXEMPLO FICTICIO
+exemplo,4,SEGMENTO,Veiculo e moto,Usar as tabelas de MOTOS,EXEMPLO FICTICIO
+exemplo,5,SEGMENTO,Veiculo e leve ou pickup,Usar as tabelas de LEVES,EXEMPLO FICTICIO
+exemplo,6,ACEITACAO,Modelo e ano constam em aceitacao.csv como NORMAIS,Tabela NORMAIS da regional,EXEMPLO FICTICIO
+exemplo,7,ACEITACAO,Modelo e ano constam como ESPECIAIS,Tabela ESPECIAIS da regional,EXEMPLO FICTICIO
+exemplo,8,ACEITACAO,Modelo nao consta em aceitacao.csv,NEGAR - modelo nao aceito,EXEMPLO FICTICIO

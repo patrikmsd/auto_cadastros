@@ -1,0 +1,3 @@
+empresa_slug,id,fonte,a_quem_vale,campo,operacao,valor,inicio,fim,status,observacao
+nova-empresa,1,Gestores,Moto todas as faixas,mensalidade,somar,5,2026-01-01,,APROVADO,exemplo - apagar
+nova-empresa,2,Tabela de preco,Moto especial,cota_minima_rs,minimo,2000,2026-01-01,,APROVADO,exemplo - apagar

@@ -1,0 +1,36 @@
+{
+  "empresa_slug": "valle",
+  "gerado_em": "2026-12-14T14:27:41",
+  "gerado_por": "padrao/carregador.py",
+  "mesmas_regras_de": "ancore",
+  "blocos_herdados": [
+    "aceitacao",
+    "precos",
+    "cotas"
+  ],
+  "blocos": {
+    "aceitacao": 515,
+    "precos": 356,
+    "cotas": 752,
+    "tabelas_crm": 0,
+    "regional": 0,
+    "vencimentos": 24,
+    "escolha_tabela": 0,
+    "ajustes": 0,
+    "excecoes": 0,
+    "coberturas": 0
+  },
+  "total_linhas": 1647,
+  "pode_subir": false,
+  "erros": [
+    "tabelas_crm: falta o arquivo regras/tabelas_crm.csv",
+    "regional: falta o arquivo regras/regional.csv",
+    "escolha_tabela: falta o arquivo regras/escolha_tabela.csv",
+    "ajustes: falta o arquivo regras/ajustes.csv",
+    "excecoes: falta o arquivo regras/excecoes.csv (este bloco nunca é herdado: cada empresa tem o seu)"
+  ],
+  "avisos": [
+    "config.yaml: empresa.nome ainda está marcado como a confirmar (VALLE PROTEÇÃO VEICULAR). Precisa ser copiado letra por letra da tela do CRM.",
+    "coberturas: falta o arquivo regras/coberturas.csv"
+  ]
+}

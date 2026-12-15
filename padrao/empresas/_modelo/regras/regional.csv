@@ -1,0 +1,5 @@
+empresa_slug,nivel,uf,cidade,regra,acrescimo_cota_pct,observacao
+nova-empresa,CIDADE,GO,GOIANIA,DENTRO,,exemplo - apagar
+nova-empresa,ESTADO,SP,,FORA,0.01,exemplo - apagar
+nova-empresa,ESTADO,AC,,NEGAR,,exemplo - apagar
+nova-empresa,CIDADE,SP,SAO PAULO,NEGAR,,exemplo - apagar

@@ -3,6 +3,7 @@ import os
 import re
 import sys
 import time
+import unicodedata
 from urllib.parse import urlparse
 
 from playwright.sync_api import Error as PWErro
@@ -70,8 +71,16 @@ def esperar(page, acao=None, maximo=8000, quieto=700, pronto=None):
             page.remove_listener(nome, f)
 
 
+def _apelido_arquivo(texto):
+    """"ANCORE PROTEÇÃO VEICULAR" -> "ancore-protecao-veicular" (vira parte de nome de arquivo)."""
+    sem_acento = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode()
+    return re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", sem_acento.lower())).strip("-") or "empresa"
+
+
 def arquivo_sessao():
-    return config.PASTA_SESSAO / f"{urlparse(config.BASE_URL).hostname}.json"
+    """Uma sessão por servidor E POR EMPRESA. A sessão guarda a empresa já escolhida: um arquivo só para todas
+    faria o robô trocar de empresa no .env e continuar lendo os cards da empresa anterior, sem avisar."""
+    return config.PASTA_SESSAO / f"{urlparse(config.BASE_URL).hostname}-{_apelido_arquivo(EMPRESA)}.json"
 
 
 class SessaoExpirada(Exception):

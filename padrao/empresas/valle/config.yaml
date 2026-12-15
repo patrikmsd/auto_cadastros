@@ -1,0 +1,74 @@
+# VALLE · configuração da empresa no robô de cadastro.
+#
+# Base (15/12/2026):
+#   - dentro do CRM muda só QUAL EMPRESA se escolhe depois do login; o resto da configuração é igual;
+#   - os DADOS DE REGRA são próprios da Valle. Em 14/12 ficou anotado que preço e aceitação seriam os
+#     mesmos da ANCORE; em 15/12 o Patrik corrigiu: "os dados que usamos na ancore não são exatamente os
+#     mesmos da valle, então tem que ter essa diferença". Nada aqui aponta mais para os arquivos da
+#     ANCORE: toda empresa tem os dados dela;
+#   - o calendário de vencimentos é próprio: a planilha tem uma aba VALLE separada, com antecipações.
+
+empresa:
+  slug: valle
+  # ÚNICO campo que muda entre as empresas. O robô clica neste texto na tela "selecione a empresa",
+  # com casamento exato: um acento ou um espaço a mais e ele não acha a empresa.
+  # CONFIRMADO pelo Patrik em 15/12/2026: na tela do CRM está SEM acento nenhum ("PROTECAO", não
+  # "PROTEÇÃO"). Não "arrumar" a grafia: o robô procura este texto exato e com acento não acha a empresa.
+  nome: "VALLE PROTECAO VEICULAR"
+  apelidos: [VALLE, "VALLE PROTEÇÃO VEICULAR"]
+
+confirmado_em: "2026-12-15"
+confirmado_por: "Patrik (canal Projeto cadastro)"
+
+# Mesma configuração técnica da ANCORE (isto é configuração do CRM, não regra de negócio).
+crm:
+  funil_vendas: "5018e464-ff6a-4663-a928-553468fc9228"
+  tags_analisar: ["26770", "26990"]   # PENDENCIAS LEVES, CADASTRO COMPLETO
+  vistoria: ["3", "4"]                # Em aprovação, Retornadas
+  filtro_desde: "2020-01-01"
+
+analistas:
+  nomes: [ESTER, ESTER DIAS, JEFFERSON, PAMMELA, MARIA CLARA, SILVIA, LUANA, CINTIA, THAYNA,
+          HELOISE, BARBARA, CARINA, GEOVANNA, AMANDA, VITORIA, KEITY, NICOLAS, GUILHERME]
+  liberadas: [BARBARA, CINTIA]
+
+regras:
+  versao: "2026-12-15"
+  faltando: parar
+
+  # PONTO DE PARTIDA, não herança: `partir_de` só diz de qual empresa o formulário da Valle sai
+  # pré-preenchido (scripts/formulario_empresa.py), para o gestor corrigir o que difere em vez de
+  # digitar 500 linhas de aceitação do zero, e com quem o relatório compara. Nenhum dado é lido da
+  # pasta da ANCORE: o que o gestor devolver vira CSV desta pasta, e quando um bloco ficar igual linha
+  # por linha ao da ANCORE o carregador avisa, para ninguém confundir "é mesmo igual" com "ninguém
+  # revisou". Comparar quando chegar:
+  #   python -I scripts/comparar_empresas.py padrao/empresas ancore valle
+  partir_de: ancore
+
+  # Blocos que a Valle declara NÃO TER, para o robô não ficar parado esperando dado que não existe.
+  # A CONFIRMAR com o gestor da Valle (suposição do desenvolvedor em 15/12/2026, para o piloto andar):
+  #   ajustes  - os 18 da ANCORE são dela mesma (Regional Dourados, consultores de Ceilândia, taxa de
+  #              risco SP). Lista vazia = o robô confere a mensalidade direto da tabela de preço, sem
+  #              somar nem tirar nada. É o padrão seguro: nunca aplica na Valle um combinado da ANCORE.
+  #   excecoes - as 6 da ANCORE foram decididas com os gestores dela em 28/10/2026.
+  # Se a Valle tiver qualquer combinado próprio, tire o bloco daqui e preencha o CSV: enquanto estiver
+  # nesta lista, a IA recebe escrito "esta empresa não tem nenhuma regra deste tipo".
+  sem_dados: [ajustes, excecoes]
+
+# O que já existe como dado próprio da Valle (o resto está no formulário, aguardando o gestor).
+# Os três blocos de tabela abaixo foram extraídos das planilhas que a PRÓPRIA VALLE mandou (a coluna
+# `fonte` de cada linha traz o nome do arquivo), por isso entram como dado da Valle e não como cópia da
+# ANCORE. O conteúdo hoje é igual ao da ANCORE linha por linha; o carregador avisa isso em toda carga,
+# e o gestor ainda precisa confirmar que é mesmo igual.
+proprio:
+  - regras/vencimentos.csv            # aba VALLE da planilha de vencimentos (24 linhas, com antecipações)
+  - regras/aceitacao.csv              # VALLE_TABELA_ACEITACAO_2026.xlsx (515 linhas)
+  - regras/precos.csv                 # VALLE_TABELA_PRECO_DENTRO/FORA.xlsx (356 linhas)
+  - regras/cotas.csv                  # VALLE_TABELA_PRECO_DENTRO/FORA.xlsx (752 linhas)
+
+# Ainda falta, e nenhum documento que temos responde (15/12/2026):
+#   regras/tabelas_crm.csv      85 linhas · só a tela do CRM da Valle diz os códigos e os %
+#   regras/regional.csv        152 linhas · as cidades DENTRO/FORA da Valle (as da ANCORE são de Goiás)
+#   regras/escolha_tabela.csv   26 linhas · depende da regional acima
+#   regras/ajustes.csv          18 linhas · os da ANCORE são dela (Dourados, consultores de Ceilândia)
+#   regras/excecoes.csv          6 linhas · decisões tomadas com os gestores da ANCORE em 28/10/2026

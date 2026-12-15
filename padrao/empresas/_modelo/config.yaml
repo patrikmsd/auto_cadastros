@@ -1,0 +1,27 @@
+# Modelo de configuração de uma empresa no robô de cadastro.
+# Copie esta pasta para empresas/<slug>/ e troque os valores de exemplo.
+# Tudo aqui é configuração técnica: nada de regra de negócio (regra vai nos CSV de regras/).
+
+empresa:
+  slug: nova-empresa                      # minúsculas, sem acento e sem espaço: vira nome de pasta
+  nome: NOVA EMPRESA PROTEÇÃO VEICULAR    # nome exato como aparece na tela "selecione a empresa" do PowerCRM
+  apelidos: [NOVA EMPRESA, NOVA]          # como a empresa aparece escrita nos cards e nas planilhas
+
+# Daqui para baixo é igual em todas as empresas: copie da empresa que já está rodando.
+# Dentro do CRM muda só qual empresa se escolhe depois do login (empresa.nome, acima).
+crm:
+  funil_vendas: "5018e464-ff6a-4663-a928-553468fc9228"
+  tags_analisar: ["26770", "26990"]       # PENDENCIAS LEVES, CADASTRO COMPLETO
+  vistoria: ["3", "4"]                    # Em aprovação, Retornadas
+  filtro_desde: "2020-01-01"              # data mínima de criação do card na busca do funil
+
+analistas:
+  nomes: [ESTER, ESTER DIAS, JEFFERSON, PAMMELA, MARIA CLARA, SILVIA, LUANA, CINTIA, THAYNA,
+          HELOISE, BARBARA, CARINA, GEOVANNA, AMANDA, VITORIA, KEITY, NICOLAS, GUILHERME]
+  liberadas: [BARBARA, CINTIA]            # quais analistas o assistente atende
+
+regras:
+  # vigência dos dados desta empresa: o robô carimba isto no laudo
+  versao: "2026-05-22"
+  # o que fazer quando um dado obrigatório está ausente: parar (recomendado) ou seguir avisando
+  faltando: parar

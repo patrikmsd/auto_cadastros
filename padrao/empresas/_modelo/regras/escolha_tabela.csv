@@ -1,0 +1,5 @@
+empresa_slug,ordem,criterio,condicao,tabela_ou_acao,fonte
+nova-empresa,1,REGIONAL,Cidade de circulacao esta na lista DENTRO (regras/regional.csv),Regional DENTRO,exemplo - apagar
+nova-empresa,2,REGIONAL,Estado nao autorizado,NEGAR,exemplo - apagar
+nova-empresa,3,VEICULO,Tipo moto,Tabela de motocicletas por cilindrada,exemplo - apagar
+nova-empresa,4,ACEITACAO,Modelo marcado como FLAT na aceitacao,Tabela FLAT,exemplo - apagar

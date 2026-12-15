@@ -608,7 +608,9 @@ def _main():
     etapa(5, f"{nome_ia} decide a tabela do CRM")
     regras_texto = decidir_tabela.montar_regras()
     para_ia = {k: v for k, v in card.items() if not k.startswith("_")}
-    linha("Regras enviadas", f"{len(regras_texto):,} caracteres (planilha BASE REGRAS + tabela de aceitação)".replace(",", "."))
+    de_onde = ("CSV de padrao/empresas" if "<regras_da_empresa" in regras_texto
+               else "planilha BASE REGRAS + tabela de aceitação")
+    linha("Regras enviadas", f"{len(regras_texto):,} caracteres ({de_onde})".replace(",", "."))
     print("   Dados do veículo enviados (sem nome, CPF ou fotos):")
     print("      " + json.dumps(para_ia, ensure_ascii=False, indent=2).replace("\n", "\n      "))
     decisao = conf = erro = None

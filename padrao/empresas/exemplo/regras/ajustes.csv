@@ -1,0 +1,5 @@
+empresa_slug,id,fonte,a_quem_vale,campo,operacao,valor,inicio,fim,status,observacao
+exemplo,1,Gestores,Moto todas as faixas,mensalidade,somar,5,2027-01-01,,APROVADO,taxa de rastreador embutida
+exemplo,2,Tabela de preco,Leves FLAT,cota__pct,substituir,0.1,2027-01-01,,APROVADO,FLAT usa cota unica de 10%
+exemplo,3,Gestores,Veiculo acima de 150 mil,entrada_minima_rs,minimo,1000,2027-01-01,,APROVADO,
+exemplo,4,Gestores,Veiculo com mais de 20 anos,vistoria,exigir,laudo cautelar,2027-01-01,,APROVADO,

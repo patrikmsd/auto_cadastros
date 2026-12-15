@@ -15,7 +15,7 @@ from pathlib import Path
 import anthropic
 from openpyxl import load_workbook
 
-from . import config
+from . import config, regras_empresa
 
 MODELO = config.ENV.get("claude_modelo", "claude-opus-5-5")  # ex.: claude-sonnet-5-5 (mais barato)
 MODELO_GEMINI = "gemini-flash-latest"  # troque por gemini_modelo no .env; veja os disponíveis com --listar-modelos
@@ -23,22 +23,33 @@ PLANILHA = config.RAIZ / "BASE REGRAS ROBO CADASTRO.xlsx"
 ACEITACAO = config.RAIZ / "robo" / "regras" / "tabela_aceitacao_22-05-2026.txt"
 ABAS_REGRAS = ("ESCOLHA_TABELA", "TABELAS_CRM", "EXCECOES", "REGIONAL", "AJUSTES")
 
-INSTRUCOES = """Você é analista de cadastro de uma associação de proteção veicular. Sua tarefa: dizer em qual
+# Mesmo texto para as duas fontes, trocando só a palavra: na planilha os dados vêm em "aba",
+# nos CSV de padrao/empresas vêm em "bloco". O resto precisa ser igual, senão as duas fontes
+# passam a decidir de jeitos diferentes sem ninguém perceber.
+INSTRUCOES_MOLDE = """Você é analista de cadastro de uma associação de proteção veicular. Sua tarefa: dizer em qual
 tabela cadastrada no PowerCRM o veículo do card deve estar.
 
 Como decidir:
 - O percentual de cota já vem na tabela do CRM. Você não calcula percentual: escolhe a tabela.
-- Siga a ordem da aba ESCOLHA_TABELA: regional (cidade/UF de circulação, aba REGIONAL) → tipo → modelo com
+- Siga a ordem d{a} {onde} ESCOLHA_TABELA: regional (cidade/UF de circulação, {onde} REGIONAL) → tipo → modelo com
   tabela própria → categoria na Tabela de Aceitação → combustível → uso (táxi/aplicativo).
 - A Tabela de Aceitação diz a categoria do modelo (ex.: LEVES NORMAIS 4%). Considere faixas de ano e a linha
   "TODOS OS OUTROS" da marca quando o modelo não estiver listado.
-- As decisões da aba EXCECOES valem sobre a Tabela de Aceitação.
+- As decisões d{a} {onde} EXCECOES valem sobre a Tabela de Aceitação.
 - Use somente as regras abaixo. Se algo não estiver coberto, ou se faltar dado (ex.: combustível vazio),
   marque precisa_revisao_humana e explique o motivo.
 - Mesmo com dado faltando, SEMPRE preencha tabela_codigo, tabela_nome e tabela_percentual com a tabela mais
   provável (deduza combustível/câmbio do nome do modelo: "Flex", "Diesel", "Aut.") e baixe a confiança.
   Deixe a tabela vazia só quando a regional for NEGAR.
-- O nome da tabela deve ser exatamente como aparece na aba TABELAS_CRM daquela regional."""
+- O nome da tabela deve ser exatamente como aparece n{a} {onde} TABELAS_CRM daquela regional."""
+
+INSTRUCOES = INSTRUCOES_MOLDE.format(onde="aba", a="a")
+
+INSTRUCOES_CSV = INSTRUCOES_MOLDE.format(onde="bloco", a="o") + """
+
+Formato: cada bloco começa com "## NOME (n linhas)"; a linha seguinte traz os nomes das colunas separados
+por ponto e vírgula, e cada linha depois é um registro na mesma ordem. Campo vazio quer dizer vazio.
+A Tabela de Aceitação citada acima é o bloco ACEITACAO; cota_pct vem em fração (0.04 = 4%)."""
 
 ESQUEMA = {
     "type": "object",
@@ -67,7 +78,13 @@ def aba_como_texto(wb, nome):
 
 
 def montar_regras():
-    """Texto fixo e sempre na mesma ordem: assim o cache do prompt funciona entre um card e outro."""
+    """Texto fixo e sempre na mesma ordem: assim o cache do prompt funciona entre um card e outro.
+
+    Fonte 1 (nova): os CSV de `padrao/empresas/<slug>` da empresa do `.env`. Fonte 2 (antiga): a planilha
+    da raiz. Quem escolhe é `robo/regras_empresa.py`; sem os CSV, nada muda em relação a antes.
+    """
+    if regras := regras_empresa.regras_da_empresa():
+        return f"{INSTRUCOES_CSV}\n\n<regras_da_empresa nome=\"{regras.slug}\">\n{regras.texto}\n</regras_da_empresa>"
     wb = load_workbook(PLANILHA, read_only=True, data_only=True)
     abas = "\n\n".join(aba_como_texto(wb, n) for n in ABAS_REGRAS)
     aceitacao = ACEITACAO.read_text(encoding="utf-8")
@@ -252,10 +269,17 @@ def perguntar_ao_modelo(regras, card, provedor):
     return json.loads(texto)
 
 
+def tabelas_do_crm():
+    """Lista (regional, código, nome, cota %) da mesma fonte que foi para o prompt: CSV ou planilha."""
+    if regras := regras_empresa.regras_da_empresa():
+        return [(str(a), str(b), str(c), str(d or "")) for a, b, c, d in regras.tabelas]
+    wb = load_workbook(PLANILHA, read_only=True, data_only=True)
+    return [(str(r[0]), str(r[1]), str(r[2]), str(r[3] or "")) for r in wb["TABELAS_CRM"].iter_rows(min_row=2, values_only=True)]
+
+
 def conferir(decisao, card):
     """Conferências feitas por código (sem IA)."""
-    wb = load_workbook(PLANILHA, read_only=True, data_only=True)
-    tabelas = [(str(r[0]), str(r[1]), str(r[2]), str(r[3] or "")) for r in wb["TABELAS_CRM"].iter_rows(min_row=2, values_only=True)]
+    tabelas = tabelas_do_crm()
     regional = decisao["regional"].upper()
     existe = any(reg == regional and cod == decisao["tabela_codigo"] for reg, cod, _, _ in tabelas)
 

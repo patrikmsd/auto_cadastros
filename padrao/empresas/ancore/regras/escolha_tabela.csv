@@ -1,0 +1,27 @@
+empresa_slug,ordem,criterio,condicao,tabela_ou_acao,fonte
+ancore,1,REGIONAL,Cidade de circulação está nas 21 cidades Dentro (aba REGIONAL),Regional DENTRO,Planilha Estados Aceitos
+ancore,2,REGIONAL,Interior de Goiás fora da região metropolitana (ex.: Rio Verde),Regional FORA (01 LEVES 5%),Regra interna ANCORE
+ancore,3,REGIONAL,Cidades da lista SP FORA / SP2 FORA / Ribeirão Preto / Pernambuco,Regional correspondente,DOC
+ancore,4,REGIONAL,Estado não autorizado ou cidade metropolitana de SP/RJ não coberta,NEGAR (não cadastrar),Planilha Estados Aceitos
+ancore,5,REGIONAL,Demais estados autorizados,Regional FORA; planilha diz +1% em cima da tabela (a confirmar como se aplica),Planilha Estados Aceitos
+ancore,6,TIPO,Caminhão,"Regional CAMINHÕES, tabela 17 (5%) em todos os estados; urbano/flat 24-25",Planilha Estados Aceitos
+ancore,7,TIPO,Implemento (agregado),Tabela 12 (5%); conjunto cavalo+agregado > R$150 mil exige rastreador (+R$35),Tabelas de preço
+ancore,8,MODELO,Fusion 2013+ / Jeep Commander flex / Commander diesel / Ford Territory,Tabelas 13 / 14 / 15 / 16,Tabelas CRM + DOC
+ancore,9,ACEITAÇÃO,Modelo na Tabela de Aceitação = LEVES NORMAIS 4%,Tabela 01,Tabela de Aceitação
+ancore,10,ACEITAÇÃO,LEVES NORMAIS 6%,Tabela 02,Tabela de Aceitação
+ancore,11,ACEITAÇÃO,PICK-UPS NORMAIS,Tabela 04 (flex) ou 05 (diesel),Tabela de Aceitação
+ancore,12,ACEITAÇÃO,LEVES / PICK-UPS ESPECIAIS 8%,Tabelas 07 / 08,Tabela de Aceitação
+ancore,13,ACEITAÇÃO,TABELA FLAT,Tabela 99 (4%),Tabela de Aceitação
+ancore,14,ACEITAÇÃO,MOTOS NORMAIS,Tabela 06 (cota fixa por cc do nome do modelo),Tabela de Aceitação
+ancore,15,ACEITAÇÃO,MOTOS ESPECIAIS,"Tabela 23 (15%, mínimo R$2.000)",Tabela de Aceitação
+ancore,16,ACEITAÇÃO,TABELA FLAT (MOTOS) / 50cc,Tabela 10,Tabela de Aceitação
+ancore,17,COMBUSTÍVEL,Pick-up diesel,Tabela 05 (em vez da 04); Commander diesel = 15,Tabelas CRM
+ancore,18,COMBUSTÍVEL,Híbrido,Tabela 01 ou 04 variação HÍBRIDO,Tabelas CRM
+ancore,19,USO,Táxi/Uber/aplicativo ou placa vermelha – leve tabela 01,Tabela 03 (6% Dentro / 7% Fora) – só a cota muda,Resposta do usuário
+ancore,20,USO,Táxi/Uber – leve tabela 02,Tabela 03 (8%),Resposta do usuário
+ancore,21,USO,Táxi/Uber – pick-up flex,Tabela 20 (8%),Tabelas CRM
+ancore,22,USO,Táxi/Uber – especial leves / pick-ups,Tabelas 21 / 22 (8%),Tabelas CRM
+ancore,23,USO,Caminhão,Não se aplica Uber nem diesel,DOC + usuário
+ancore,24,ESPECIAL 10%,Card nas tabelas 18 ou 19,Não escolher sozinho: marcar 'verificar autorização',Aceitação não tem 10%
+ancore,25,CÂMBIO,Câmbio do card × nome do modelo/FIPE (Aut./Mec.),Só conferência de versão; não altera valores,Resposta do usuário
+ancore,26,OBRIGATÓRIOS,Combustível e câmbio vazios,Resultado 'não verificável',Resposta do usuário

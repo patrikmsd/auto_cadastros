@@ -1,0 +1,7 @@
+empresa_slug,nivel,uf,cidade,regra,acrescimo_cota_pct,observacao
+exemplo,CIDADE,GO,GOIANIA,DENTRO,,sede
+exemplo,CIDADE,GO,APARECIDA DE GOIANIA,DENTRO,,
+exemplo,CIDADE,GO,ANAPOLIS,DENTRO,,
+exemplo,CIDADE,DF,BRASILIA,DENTRO,,
+exemplo,ESTADO,MG,,FORA,,estado inteiro fora
+exemplo,ESTADO,SP,,FORA,0.01,acrescimo de 1% na cota

@@ -1,0 +1,28 @@
+# ANCORE · configuração da empresa no robô de cadastro.
+# Valores tirados de robo/config.py e do .env do projeto em 14/12/2026 (é a empresa que roda hoje).
+
+empresa:
+  slug: ancore
+  nome: "ANCORE PROTEÇÃO VEICULAR"   # padrão de `empresa=` no .env; é o texto clicado na tela do CRM
+  apelidos: [ANCORE]
+
+crm:
+  funil_vendas: "5018e464-ff6a-4663-a928-553468fc9228"
+  tags_analisar: ["26770", "26990"]   # PENDENCIAS LEVES, CADASTRO COMPLETO
+  vistoria: ["3", "4"]                # Em aprovação, Retornadas
+  filtro_desde: "2020-01-01"
+
+analistas:
+  nomes: [ESTER, ESTER DIAS, JEFFERSON, PAMMELA, MARIA CLARA, SILVIA, LUANA, CINTIA, THAYNA,
+          HELOISE, BARBARA, CARINA, GEOVANNA, AMANDA, VITORIA, KEITY, NICOLAS, GUILHERME]
+  liberadas: [BARBARA, CINTIA]
+
+regras:
+  versao: "2026-05-22"               # data da tabela de aceitação em vigor
+  faltando: parar
+
+# Estes CSV valem SÓ para a ANCORE. A Valle parte deles no formulário (empresas/valle/config.yaml →
+# partir_de: ancore), mas tem os arquivos dela: mexer aqui não muda a conferência da Valle, e corrigir
+# uma tabela de preço ou de aceitação pede a mesma correção na pasta da outra empresa quando for o caso.
+# Para ver o que está diferente entre as duas:
+#   python -I scripts/comparar_empresas.py padrao/empresas ancore valle

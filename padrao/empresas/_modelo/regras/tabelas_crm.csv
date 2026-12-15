@@ -1,0 +1,5 @@
+empresa_slug,regional,codigo,nome,cota_pct,cota_obs,variacao,situacao
+nova-empresa,DENTRO,01,LEVES,0.04,,,exemplo - apagar
+nova-empresa,DENTRO,01,LEVES,0.07,,HIBRIDO,exemplo - apagar
+nova-empresa,FORA,06,MOTOCICLETAS (CC),,fixo por cc,CILINDRADA,exemplo - apagar
+nova-empresa,DENTRO,99,FLAT,,ver tabela de preco,,exemplo - apagar

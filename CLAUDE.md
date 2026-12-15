@@ -63,6 +63,65 @@ em `robo/custo_ia.py` (marcado como não confirmado: conferir na fatura).
 
 ## Histórico de mudanças
 
+### 2026-12-15 · regras por empresa em CSV (`padrao/`), lidas pelo robô · **branch `regras-por-empresa`, fora de produção**
+
+Commitado na branch `regras-por-empresa`, a pedido ("sobe um commit com tudo que alteramos"). O `master` continua em
+`f2177d9` e o servidor Ubuntu também: **nada disto roda em produção** enquanto o merge e o deploy não forem aprovados.
+
+- `padrao/empresas/<slug>/` guarda as regras de cada empresa em 10 CSV (aceitação, preços, cotas, tabelas do CRM,
+  regional, escolha de tabela, exceções, ajustes, vencimentos, coberturas) + `config.yaml` com o nome exato clicado na
+  tela "selecione a empresa". `padrao/carregador.py` lê os CSV, trava dado errado com `CHECK`/`UNIQUE` do SQLite em
+  memória e monta o texto compacto do prompt. CSV é o único dono do dado; o banco é cópia de trabalho.
+- `robo/regras_empresa.py` (novo) entrega as regras da empresa do `.env` (`empresa=`) a partir desses CSV.
+  `regras_fonte=` no `.env`: `auto` (padrão: usa os CSV e, em qualquer problema, **volta sozinho** para a planilha
+  `BASE REGRAS ROBO CADASTRO.xlsx` com aviso no log), `padrao` (obriga os CSV: card dá erro em vez de conferir com
+  regra pela metade) ou `planilha` (comportamento de antes). `decidir_tabela.montar_regras()`, `decidir_tabela.conferir()`
+  e `regras._regional_planilha()` passaram a usar a mesma fonte, para o que vai no prompt e o que é conferido em código
+  nunca divergirem. O painel do demo mostra de onde as regras vieram.
+- Erro de empresa **incompleta** (calendário vencido, regional sem tabela) ficou separado de linha torta: continua
+  impedindo subir empresa nova, mas não derruba a carga, porque a planilha antiga tem os mesmos furos sem avisar.
+- **Cada empresa tem os dados dela**: nenhum bloco é lido da pasta de outra empresa. A Valle chegou a apontar para os
+  CSV da ANCORE (`mesmas_regras_de` + `herdar_blocos`); desfeito em 15/12 a pedido ("os dados que usamos na ancore não
+  são exatamente os mesmos da valle"). No lugar entra `partir_de:`, que só pré-preenche o formulário da empresa nova com
+  as linhas de uma empresa parecida e serve de base de comparação; o carregador avisa quando um bloco ficou igual linha
+  por linha ao da outra, e `padrao/scripts/comparar_empresas.py` mostra campo a campo o que difere.
+- Dados: `regional.csv` da ANCORE teve 107 linhas corrigidas (a padronização tinha deixado a regra em MAIÚSCULA, e esse
+  texto aparece para a analista). Prompt do CSV × planilha: 61.002 × 51.837 caracteres (+17,7%, ~2.300 tokens por card),
+  todo o crescimento na aceitação e no bloco `vencimentos`, que o prompt antigo não tinha.
+- Testado sem CRM e sem IA: `python -m robo.testar_feedback` 29/29; `padrao/scripts/teste_fonte_regras.py` 16/16
+  (volta para a planilha quando a pasta some, quando a empresa do `.env` não tem pasta e quando uma linha é recusada);
+  `padrao/scripts/teste_carregador.py` 17/17 erros plantados barrados; ANCORE carrega 1.930 linhas com 2 erros de
+  completude reais (calendário terminou em 22/10/2026; `SP2 FORA` com 7 cidades e nenhuma tabela do CRM) e as duas
+  fontes dão a mesma regional (125 × 125) e as mesmas tabelas do CRM (85 linhas; a 86ª da planilha é linha vazia).
+  Formulário → importação → carregador refeito ponta a ponta numa empresa de teste.
+- **VALLE, estado em 15/12 (fim do dia)**: nome na tela do CRM confirmado pelo Patrik como `VALLE PROTECAO
+  VEICULAR` — **sem acento nenhum**, não "arrumar" a grafia (o clique é casamento exato). Já são dados próprios
+  dela 1.647 das ~1.934 linhas: `vencimentos` (24, aba VALLE), `aceitacao` (515), `precos` (356) e `cotas` (752),
+  estes três extraídos das planilhas que a própria Valle mandou (a coluna `fonte` de cada linha traz o nome do
+  arquivo `VALLE_*.xlsx`); o conteúdo é igual ao da ANCORE linha por linha e o carregador avisa isso em toda carga.
+  Novo `sem_dados:` no `config.yaml`: bloco declarado vazio **de propósito** vira aviso em vez de erro e entra no
+  prompt escrito ("esta empresa não tem nenhuma regra deste tipo"), para a IA não supor regra no buraco; arquivo com
+  linha contrariando a declaração é erro. A Valle declara `[ajustes, excecoes]` **a confirmar com o gestor** (os da
+  ANCORE são dela: Dourados, consultores de Ceilândia, taxa de risco SP). Ainda travam 3 blocos que só a Valle tem:
+  `tabelas_crm` (85), `regional` (152) e `escolha_tabela` (26, depende da regional). Enquanto travarem, com
+  `regras_fonte=auto` ligar `empresa=VALLE PROTECAO VEICULAR` faz o robô **cair na planilha da ANCORE** com só uma
+  linha de log: para piloto da Valle usar `regras_fonte=padrao`, que faz o card dar erro em vez de conferir errado.
+- **Formulário parcial** (15/12, fim do dia): `formulario_empresa.py --so bloco,bloco` gera uma planilha só
+  com as abas pedidas e `importar_formulario.py --parcial` aceita planilha sem todas as abas (aba que não vem
+  fica como está; sem `--parcial`, aba obrigatória faltando continua sendo erro, porque o caso comum é o gestor
+  ter apagado sem querer). Serve para empresa no meio do caminho não receber as 10 abas de novo por cima do que
+  já está certo. Dois bugs de caminho no mesmo arquivo: o valor de `--partir-de`/`--so` era contado como
+  argumento posicional e o script morria no modo de usar; e `importar_formulario.py` estourava
+  `FileNotFoundError` ao checar se um bloco já tinha conteúdo quando o CSV ainda nem existia — justo o caso da
+  empresa nova. `saida/FORMULARIO-VALLE-O-QUE-FALTA.xlsx` (3 abas: `regional` 152, `tabelas_crm` 85,
+  `escolha_tabela` 26, pré-preenchidas com a ANCORE em laranja) está em `Shared/padrao-dados-powercrm/`.
+  Ida e volta testada numa cópia descartável da Valle: os 3 blocos entram, a empresa vai a 1.910 linhas e sobra
+  **1 erro real** — `SP2 FORA` com 7 cidades e nenhuma tabela do CRM, o mesmo furo que a ANCORE tem.
+- Pendente do lado do negócio: calendário 2027 das duas, tabelas da `SP2 FORA`,
+  24 linhas "lista PARCIAL", 4 ajustes "a confirmar" e `coberturas.csv` de ninguém. `regras.vencimento_liberado()`
+  continua lendo `VENCIMENTOS DAS ASSOCIAÇÕES.xlsx` pela aba da **cooperativa do card** (MASTER, PLENA, 7 MARES),
+  não pela empresa do `.env`: o bloco `vencimentos` do padrão hoje só alimenta o prompt.
+
 ### 2026-12-01 · PowerCRM lento ao abrir derrubava a análise do card
 
 - Às 08:52 um card deu erro com `Page.goto: Timeout 30000ms exceeded`: o painel `/company/dashboard` não abriu em 30 s

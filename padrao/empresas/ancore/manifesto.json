@@ -1,0 +1,32 @@
+{
+  "empresa_slug": "ancore",
+  "gerado_em": "2026-12-14T14:27:41",
+  "gerado_por": "padrao/carregador.py",
+  "mesmas_regras_de": null,
+  "blocos_herdados": [],
+  "blocos": {
+    "aceitacao": 515,
+    "precos": 356,
+    "cotas": 752,
+    "tabelas_crm": 85,
+    "regional": 152,
+    "vencimentos": 20,
+    "escolha_tabela": 26,
+    "ajustes": 18,
+    "excecoes": 6,
+    "coberturas": 0
+  },
+  "total_linhas": 1930,
+  "pode_subir": false,
+  "erros": [
+    "vencimentos: o calendário terminou em 2026-10-22 e hoje é 2026-12-14. Cadastro novo cai na dedução automática do robô, sem conferência real.",
+    "tabelas_crm: a regional 'SP2 FORA' vale para 7 cidade(s) em regional.csv e não tem NENHUMA tabela do CRM cadastrada."
+  ],
+  "avisos": [
+    "coberturas: falta o arquivo regras/coberturas.csv",
+    "tabelas_crm: 6 linha(s) sem cota nenhuma (24 CAMINHÕES FLAT, 25 CAMINHÕES FLAT). Ou a cota vem da tabela de preço e isso precisa estar escrito em cota_obs, ou ninguém preencheu. Hoje a IA recebe esse campo em branco igual.",
+    "tabelas_crm: 24 linhas marcadas como lista parcial ou a confirmar. A IA escolhe uma tabela que ninguém conferiu até alguém fechar a lista.",
+    "2 segmento(s) da aceitação sem nenhuma faixa de preço correspondente",
+    "ajustes: 4 ajustes ainda 'a confirmar'. O robô aplica assim mesmo."
+  ]
+}
