@@ -152,6 +152,11 @@ def _conferir_mensalidade(card, valor, regional_cidade):
 
     planos = card.get("_planos") or {}
     codigo = (re.match(r"(\d{2})", card.get("_tabela_no_card", "")) or [None, None])[1]
+    if codigo is None:  # empresa sem código no CRM (VALLE): "LEVES (4%)"/"LEVES (5%)" é a mesma tabela que a 01
+        from .decidir_tabela import nome_base
+
+        if nome_base(card.get("_tabela_no_card", "")) == "LEVES" and re.search(r"\((4|5)%\)", card.get("_tabela_no_card", "")):
+            codigo = "01"
     if not planos or not valor:
         return ("NAO_VERIFICAVEL", "planos ou valor protegido não lidos no card")
     if codigo not in PAGINA_PRECO:

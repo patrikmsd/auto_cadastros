@@ -10,6 +10,7 @@ Precisa de anthropic_api_key no .env.
 import argparse
 import json
 import re
+import unicodedata
 from pathlib import Path
 
 import anthropic
@@ -31,8 +32,12 @@ tabela cadastrada no PowerCRM o veículo do card deve estar.
 
 Como decidir:
 - O percentual de cota já vem na tabela do CRM. Você não calcula percentual: escolhe a tabela.
-- Siga a ordem d{a} {onde} ESCOLHA_TABELA: regional (cidade/UF de circulação, {onde} REGIONAL) → tipo → modelo com
-  tabela própria → categoria na Tabela de Aceitação → combustível → uso (táxi/aplicativo).
+- Responda três perguntas, nesta ordem: (1) o veículo é aceito? (Tabela de Aceitação: modelo + faixa de ano);
+  (2) qual a regional? (cidade/UF de circulação, {onde} REGIONAL; o que não for DENTRO nem regional própria é FORA);
+  (3) qual a tabela do CRM e o % de cota? ({onde} TABELAS_CRM daquela regional, pelo tipo → modelo com tabela
+  própria → categoria da aceitação → combustível → híbrido → uso táxi/aplicativo).
+  Quando houver {onde} ESCOLHA_TABELA, ela detalha esses passos para a empresa e vale sobre esta ordem geral.
+- Tabela especial de 10% nunca é escolhida sozinha: marque precisa_revisao_humana ("verificar autorização").
 - A Tabela de Aceitação diz a categoria do modelo (ex.: LEVES NORMAIS 4%). Considere faixas de ano e a linha
   "TODOS OS OUTROS" da marca quando o modelo não estiver listado.
 - As decisões d{a} {onde} EXCECOES valem sobre a Tabela de Aceitação.
@@ -41,7 +46,8 @@ Como decidir:
 - Mesmo com dado faltando, SEMPRE preencha tabela_codigo, tabela_nome e tabela_percentual com a tabela mais
   provável (deduza combustível/câmbio do nome do modelo: "Flex", "Diesel", "Aut.") e baixe a confiança.
   Deixe a tabela vazia só quando a regional for NEGAR.
-- O nome da tabela deve ser exatamente como aparece n{a} {onde} TABELAS_CRM daquela regional."""
+- O nome da tabela deve ser exatamente como aparece n{a} {onde} TABELAS_CRM daquela regional. Se a tabela
+  não tiver código no CRM (coluna codigo vazia), deixe tabela_codigo vazio e escreva o nome inteiro."""
 
 INSTRUCOES = INSTRUCOES_MOLDE.format(onde="aba", a="a")
 
@@ -58,7 +64,7 @@ ESQUEMA = {
         "motivo_regional": {"type": "string"},
         "linha_aceitacao": {"type": "string", "description": "linha da Tabela de Aceitação usada"},
         "excecoes_aplicadas": {"type": "array", "items": {"type": "string"}},
-        "tabela_codigo": {"type": "string", "description": "ex.: 01"},
+        "tabela_codigo": {"type": "string", "description": "ex.: 01; vazio quando a empresa não numera as tabelas"},
         "tabela_nome": {"type": "string", "description": "ex.: 01 - LEVES (5%)"},
         "tabela_percentual": {"type": "string", "description": "ex.: 5% ou fixo por cc"},
         "confianca": {"type": "string", "enum": ["alta", "media", "baixa"]},
@@ -277,11 +283,22 @@ def tabelas_do_crm():
     return [(str(r[0]), str(r[1]), str(r[2]), str(r[3] or "")) for r in wb["TABELAS_CRM"].iter_rows(min_row=2, values_only=True)]
 
 
+def nome_base(texto):
+    """Nome da tabela sem código, sem % e sem o sufixo de regional, para comparar quem não numera as tabelas.
+    "LEVES (7%) (HIBRIDO)" -> "LEVES HIBRIDO" · "MOTOCICLETAS (CC) (DENTRO)" -> "MOTOCICLETAS CC" ·
+    "PICK-UPS (7%) (HÍBRIDO)" -> "PICK UPS HIBRIDO". A variação (HIBRIDO, URBANO) fica: é ela que separa
+    CAMINHÕES FLAT de CAMINHÕES FLAT (URBANO)."""
+    t = unicodedata.normalize("NFKD", texto or "").encode("ascii", "ignore").decode().upper()
+    t = re.sub(r"^\s*\d{2}\s*-\s*", "", t)
+    t = re.sub(r"\(\s*\d+\s*%\s*\)|\((DENTRO|FORA|PERNAMBUCO)\)", " ", t)
+    return " ".join(re.sub(r"[^A-Z0-9]+", " ", t).split())
+
+
 def conferir(decisao, card):
     """Conferências feitas por código (sem IA)."""
     tabelas = tabelas_do_crm()
     regional = decisao["regional"].upper()
-    existe = any(reg == regional and cod == decisao["tabela_codigo"] for reg, cod, _, _ in tabelas)
+    cod_ia = (decisao.get("tabela_codigo") or "").strip()
 
     m = re.match(r"(\d{2})\s*-", card["_tabela_no_card"])  # moto: "06 - MOTOCICLETAS (CC)" não tem %
     cod_card = m.group(1) if m else None
@@ -290,13 +307,24 @@ def conferir(decisao, card):
     pct_ia = re.search(r"(\d+)\s*%", decisao["tabela_percentual"])
     pct_ia = int(pct_ia.group(1)) if pct_ia else None
 
-    nome = next((n for reg, cod, n, p in tabelas if reg == regional and cod == decisao["tabela_codigo"]
-                 and (pct_ia is None or p == f"{pct_ia}%")), decisao["tabela_nome"])
+    if cod_ia:  # empresa que numera as tabelas no CRM (ANCORE): confere pelo código, como sempre
+        existe = any(reg == regional and cod == cod_ia for reg, cod, _, _ in tabelas)
+        nome = next((n for reg, cod, n, p in tabelas if reg == regional and cod == cod_ia
+                     and (pct_ia is None or p == f"{pct_ia}%")), decisao["tabela_nome"])
+        esperada = f"{cod_ia} - {nome} ({decisao['tabela_percentual']})"
+        mesma = cod_card == cod_ia and (pct_ia is None or pct_ia == pct_card)
+    else:  # empresa sem código (VALLE: "LEVES (7%) (HIBRIDO)"): confere pelo nome + %
+        alvo = nome_base(decisao["tabela_nome"])
+        nome = next((n for reg, cod, n, p in tabelas if reg == regional and nome_base(n) == alvo
+                     and (pct_ia is None or p in ("", f"{pct_ia}%"))), None)
+        existe = nome is not None
+        esperada = nome or decisao["tabela_nome"]
+        mesma = nome_base(card["_tabela_no_card"]) == alvo and (pct_ia is None or pct_ia == pct_card)
     conf = {
         "tabela_existe_na_regional": existe or regional == "NEGAR",
-        "tabela_esperada": f"{decisao['tabela_codigo']} - {nome} ({decisao['tabela_percentual']})",
+        "tabela_esperada": esperada,
         "tabela_no_card": card["_tabela_no_card"] or "(não lida)",
-        "mesma_tabela": cod_card == decisao["tabela_codigo"] and (pct_ia is None or pct_ia == pct_card),
+        "mesma_tabela": mesma,
     }
     valor = reais(card["valor_protegido"])
     cota_card = reais(card["_cota_no_card"])

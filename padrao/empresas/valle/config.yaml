@@ -65,10 +65,16 @@ proprio:
   - regras/aceitacao.csv              # VALLE_TABELA_ACEITACAO_2026.xlsx (515 linhas)
   - regras/precos.csv                 # VALLE_TABELA_PRECO_DENTRO/FORA.xlsx (356 linhas)
   - regras/cotas.csv                  # VALLE_TABELA_PRECO_DENTRO/FORA.xlsx (752 linhas)
+  # 16/12/2026, tela "Tabelas de Preços" do PowerCRM da Valle (página salva pelo Patrik, só leitura):
+  # 61 linhas em 4 regionais (DENTRO 20, FORA 20, PERNAMBUCO 19, CAMINHÕES 2). A Valle NÃO numera as
+  # tabelas ("LEVES (4%)", não "01 - LEVES (4%)"): codigo vazio, e o robô compara pelo nome + %.
+  # FORA = DENTRO + 1% nas tabelas comuns (confirmado pelo Patrik). PERNAMBUCO não tem LEVES híbrido.
+  - regras/tabelas_crm.csv
+  # 16/12/2026: estados aceitos são um padrão comum às associações (Patrik). Cópia do da ANCORE com
+  # SP FORA, SP2 FORA e RIBEIRÃO PRETO virando FORA: a Valle não tem essas regionais no CRM, e "tudo que
+  # não é dentro é fora". A regra antiga da ANCORE fica escrita na coluna observacao de cada cidade.
+  - regras/regional.csv
 
-# Ainda falta, e nenhum documento que temos responde (15/12/2026):
-#   regras/tabelas_crm.csv      85 linhas · só a tela do CRM da Valle diz os códigos e os %
-#   regras/regional.csv        152 linhas · as cidades DENTRO/FORA da Valle (as da ANCORE são de Goiás)
-#   regras/escolha_tabela.csv   26 linhas · depende da regional acima
-#   regras/ajustes.csv          18 linhas · os da ANCORE são dela (Dourados, consultores de Ceilândia)
-#   regras/excecoes.csv          6 linhas · decisões tomadas com os gestores da ANCORE em 28/10/2026
+# escolha_tabela: não tem, e não precisa (opcional desde 16/12/2026). A ordem aceitação → regional →
+# tabela/cota está nas instruções gerais do prompt, e os dados saem dos outros blocos.
+# ajustes e excecoes: declarados em sem_dados acima, a confirmar com o gestor.

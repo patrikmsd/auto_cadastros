@@ -79,7 +79,9 @@ ESQUEMA = {
         CREATE TABLE tabelas_crm (
           empresa_slug TEXT NOT NULL,
           regional TEXT NOT NULL CHECK (regional <> ''),
-          codigo TEXT NOT NULL CHECK (length(codigo) = 2 AND codigo GLOB '[0-9][0-9]'),
+          -- código de 2 dígitos ("01 - LEVES (4%)") quando a empresa numera as tabelas no CRM; a VALLE não
+          -- numera ("LEVES (4%)"): vazio, e o robô compara pelo nome + % (robo/decidir_tabela.py)
+          codigo TEXT NOT NULL CHECK (codigo = '' OR (length(codigo) = 2 AND codigo GLOB '[0-9][0-9]')),
           nome TEXT NOT NULL CHECK (nome <> ''),
           cota_pct REAL CHECK (cota_pct IS NULL OR (cota_pct > 0 AND cota_pct < 1)),
           cota_obs TEXT, variacao TEXT, situacao TEXT,
@@ -109,7 +111,10 @@ ESQUEMA = {
           UNIQUE (empresa_slug, liberado_desde, dia, excecao)
         )""", (), ()),
 
-    "escolha_tabela": ("regras/escolha_tabela.csv", True, """
+    # Opcional desde 16/12/2026: a ordem aceitação → regional → tabela/cota está escrita uma vez só nas
+    # instruções do prompt (robo/decidir_tabela.py) e os dados saem dos outros blocos. Este arquivo fica
+    # para o que for regra própria de uma empresa e não couber em nenhum outro (a ANCORE mantém o dela).
+    "escolha_tabela": ("regras/escolha_tabela.csv", False, """
         CREATE TABLE escolha_tabela (
           empresa_slug TEXT NOT NULL, ordem INTEGER NOT NULL CHECK (ordem > 0),
           criterio TEXT NOT NULL CHECK (criterio <> ''), condicao TEXT NOT NULL CHECK (condicao <> ''),
@@ -216,10 +221,12 @@ def carregar_bloco(carga, pasta, bloco):
             carga.avisos.append(f"{bloco}: sem nenhuma linha, declarado em sem_dados no config.yaml. "
                                 f"A IA recebe isso escrito: ela não vai inventar regra nem achar que faltou.")
             return
-        alvo = carga.erros if obrigatorio else carga.avisos
+        if not obrigatorio:
+            carga.avisos.append(f"{bloco}: sem o arquivo {arquivo} (bloco opcional)")
+            return
         dica = (f" (partir_de: {carga.partir_de} não empresta dado nenhum: o arquivo tem de existir "
                 f"dentro de empresas/{carga.slug})" if carga.partir_de else "")
-        alvo.append(f"{bloco}: falta o arquivo {arquivo}{dica}")
+        carga.erros.append(f"{bloco}: falta o arquivo {arquivo}{dica}")
         return
     with caminho.open(encoding="utf-8-sig", newline="") as f:
         linhas = list(csv.DictReader(f))

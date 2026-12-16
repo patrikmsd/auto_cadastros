@@ -68,6 +68,28 @@ em `robo/custo_ia.py` (marcado como não confirmado: conferir na fatura).
 
 ## Histórico de mudanças
 
+### 2026-12-16 · Valle destravada: tabelas do CRM sem código, `escolha_tabela` opcional · **branch `regras-por-empresa`, fora de produção**
+
+- A análise responde três perguntas: aceito? (`aceitacao`) → regional? (`regional`) → tabela e % de cota?
+  (`tabelas_crm`/`cotas`). Essa ordem agora está escrita uma vez só em `INSTRUCOES_MOLDE` (`robo/decidir_tabela.py`),
+  e `escolha_tabela.csv` virou **opcional**: a ANCORE mantém o dela, a Valle não tem. Regra geral nova no prompt:
+  tabela especial de 10% nunca é escolhida sozinha.
+- `valle/regras/tabelas_crm.csv`: 61 linhas da tela "Tabelas de Preços" do PowerCRM da Valle (páginas salvas pelo
+  Patrik na raiz, `(12) Power CRM (16_12_2026 ...).html`; o "+N" da coluna Regionais está no `data-content` do HTML).
+  Regionais: DENTRO 20, FORA 20, PERNAMBUCO 19, CAMINHÕES 2. FORA = DENTRO + 1% nas tabelas comuns. PERNAMBUCO
+  não tem LEVES híbrido. Não tem Commander, implemento, Caminhões 5% nem Uber especial.
+- **A Valle não numera as tabelas** ("LEVES (7%) (HIBRIDO)", não "01 - LEVES (4%)"): `codigo` aceita vazio no
+  carregador, e `decidir_tabela.conferir()` compara por `nome_base()` + % quando a IA não devolve código (a ANCORE
+  continua pelo código). `regras._conferir_mensalidade` trata "LEVES (4%/5%)" sem código como a tabela 01.
+- `valle/regras/regional.csv`: estados aceitos são padrão (Patrik); cópia da ANCORE com SP FORA, SP2 FORA e
+  RIBEIRÃO PRETO virando FORA ("tudo que não é dentro é fora"), a regra antiga na coluna `observacao`.
+  Consequência: a regra de rastreador de Ribeirão/SP2 FORA (`regras.py`) não vale na Valle.
+- Valle: **0 erros** no carregador. ANCORE igual a antes (os mesmos 2 erros de dado). Testes: `testar_feedback`
+  36/36, `teste_fonte_regras` 16/16, `teste_carregador` 17/17 na ANCORE (só roda em empresa com todos os blocos),
+  12 casos de conferência por nome (Valle) e por código (ANCORE).
+- Falta para o piloto: calendário 2027 (o da Valle termina em 22/12/2026), confirmar se aceitação/preço/cota são
+  iguais aos da ANCORE e ver no primeiro card real como o nome da tabela aparece no campo do card.
+
 ### 2026-12-15 · regras por empresa em CSV (`padrao/`), lidas pelo robô · **branch `regras-por-empresa`, fora de produção**
 
 Commitado na branch `regras-por-empresa`, a pedido ("sobe um commit com tudo que alteramos"). O `master` continua em

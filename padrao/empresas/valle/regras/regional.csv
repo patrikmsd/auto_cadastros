@@ -1,0 +1,153 @@
+empresa_slug,nivel,uf,cidade,regra,acrescimo_cota_pct,observacao
+valle,CIDADE,GO,GOIÂNIA,DENTRO,,
+valle,CIDADE,GO,APARECIDA DE GOIÂNIA,DENTRO,,
+valle,CIDADE,GO,ANÁPOLIS,DENTRO,,
+valle,CIDADE,GO,SENADOR CANEDO,DENTRO,,
+valle,CIDADE,GO,TRINDADE,DENTRO,,
+valle,CIDADE,GO,GOIANIRA,DENTRO,,
+valle,CIDADE,GO,INHUMAS,DENTRO,,
+valle,CIDADE,GO,NERÓPOLIS,DENTRO,,
+valle,CIDADE,GO,HIDROLÂNDIA,DENTRO,,
+valle,CIDADE,GO,BELA VISTA DE GOIÁS,DENTRO,,
+valle,CIDADE,GO,GUAPÓ,DENTRO,,
+valle,CIDADE,GO,GOIANÁPOLIS,DENTRO,,
+valle,CIDADE,GO,TEREZÓPOLIS DE GOIÁS,DENTRO,,
+valle,CIDADE,GO,ABADIA DE GOIÁS,DENTRO,,
+valle,CIDADE,GO,ARAGOIÂNIA,DENTRO,,
+valle,CIDADE,GO,BONFINÓPOLIS,DENTRO,,
+valle,CIDADE,GO,BRAZABRANTES,DENTRO,,
+valle,CIDADE,GO,CALDAZINHA,DENTRO,,
+valle,CIDADE,GO,CATURAÍ,DENTRO,,
+valle,CIDADE,GO,NOVA VENEZA,DENTRO,,
+valle,CIDADE,GO,SANTO ANTÔNIO DE GOIÁS,DENTRO,,
+valle,ESTADO,AC,,NÃO AUTORIZADO,,
+valle,ESTADO,AL,,+1%,,
+valle,ESTADO,AP,,NÃO AUTORIZADO,,
+valle,ESTADO,AM,,NÃO AUTORIZADO,,
+valle,ESTADO,BA,,+1%,,
+valle,ESTADO,CE,,+1%,,
+valle,ESTADO,DF,,+1%,,
+valle,ESTADO,ES,,+1%,,
+valle,ESTADO,GO,,MANTÉM % (Dentro só nas 21 cidades; interior = FORA),,
+valle,ESTADO,MA,,+1%,,
+valle,ESTADO,MT,,+1%,,
+valle,ESTADO,MS,,+1%,,
+valle,ESTADO,MG,,+1%,,
+valle,ESTADO,PA,,NÃO AUTORIZADO,,
+valle,ESTADO,PB,,+1%,,
+valle,ESTADO,PR,,+1%,,
+valle,ESTADO,PE,,+1%,,
+valle,ESTADO,PI,,+1%,,
+valle,ESTADO,RJ,,+1% (só interior),,
+valle,ESTADO,RN,,+1%,,
+valle,ESTADO,RS,,+1%,,
+valle,ESTADO,RO,,NÃO AUTORIZADO,,
+valle,ESTADO,RR,,NÃO AUTORIZADO,,
+valle,ESTADO,SC,,+1%,,
+valle,ESTADO,SP,,+1% (só interior),,
+valle,ESTADO,SE,,+1%,,
+valle,ESTADO,TO,,+1%,,
+valle,CIDADE,SP,CAIEIRAS,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,CAJAMAR,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,FRANCISCO MORATO,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,FRANCO DA ROCHA,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,MAIRIPORÃ,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,ARUJÁ,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,BIRITIBA-MIRIM,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,FERRAZ DE VASCONCELOS,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,GUARAREMA,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,GUARULHOS,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,ITAQUAQUECETUBA,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,MOGI DAS CRUZES,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,POÁ,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,SALESÓPOLIS,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,SANTA ISABEL,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,SUZANO,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,DIADEMA,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,MAUÁ,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,RIBEIRÃO PIRES,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,RIO GRANDE DA SERRA,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,SANTO ANDRÉ,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,SÃO BERNARDO DO CAMPO,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,SÃO CAETANO DO SUL,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,EMBU,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,EMBU-GUAÇU,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,ITAPECERICA DA SERRA,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,JUQUITIBA,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,SÃO LOURENÇO DA SERRA,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,TABOÃO DA SERRA,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,VARGEM GRANDE PAULISTA,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,BARUERI,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,CARAPICUÍBA,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,ITAPEVI,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,JANDIRA,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,OSASCO,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,PIRAPORA DO BOM JESUS,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,SP,SANTANA DE PARNAÍBA,NÃO COBERTA (RM São Paulo) – negar,,
+valle,CIDADE,RJ,BELFORD ROXO,NÃO COBERTA (RM Rio de Janeiro) – negar,,
+valle,CIDADE,RJ,DUQUE DE CAXIAS,NÃO COBERTA (RM Rio de Janeiro) – negar,,
+valle,CIDADE,RJ,IAUGUAPIMIRIM,NÃO COBERTA (RM Rio de Janeiro) – negar,,
+valle,CIDADE,RJ,ITABORAÍ,NÃO COBERTA (RM Rio de Janeiro) – negar,,
+valle,CIDADE,RJ,ITAGUAÍ,NÃO COBERTA (RM Rio de Janeiro) – negar,,
+valle,CIDADE,RJ,JAPERI,NÃO COBERTA (RM Rio de Janeiro) – negar,,
+valle,CIDADE,RJ,MAGÉ,NÃO COBERTA (RM Rio de Janeiro) – negar,,
+valle,CIDADE,RJ,MESQUITA,NÃO COBERTA (RM Rio de Janeiro) – negar,,
+valle,CIDADE,RJ,NILÓPOLIS,NÃO COBERTA (RM Rio de Janeiro) – negar,,
+valle,CIDADE,RJ,NITERÓI,NÃO COBERTA (RM Rio de Janeiro) – negar,,
+valle,CIDADE,RJ,NOVA IGUAÇU,NÃO COBERTA (RM Rio de Janeiro) – negar,,
+valle,CIDADE,RJ,PARACAMBI,NÃO COBERTA (RM Rio de Janeiro) – negar,,
+valle,CIDADE,RJ,PETRÓPOLIS,NÃO COBERTA (RM Rio de Janeiro) – negar,,
+valle,CIDADE,RJ,QUEIMADOS,NÃO COBERTA (RM Rio de Janeiro) – negar,,
+valle,CIDADE,RJ,SEROPÉDICA,NÃO COBERTA (RM Rio de Janeiro) – negar,,
+valle,CIDADE,RJ,SÃO GONÇALO,NÃO COBERTA (RM Rio de Janeiro) – negar,,
+valle,CIDADE,RJ,SÃO JOÃO DE MERITI,NÃO COBERTA (RM Rio de Janeiro) – negar,,
+valle,CIDADE,RJ,TANGUÁ,NÃO COBERTA (RM Rio de Janeiro) – negar,,
+valle,CIDADE,RJ,CACHOEIRAS DE MACACU,NÃO COBERTA (RM Rio de Janeiro) – negar,,
+valle,CIDADE,RJ,RIO BONITO,NÃO COBERTA (RM Rio de Janeiro) – negar,,
+valle,CIDADE,SP,VALINHOS,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,VINHEDO,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,PAULÍNIA,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,LOUVEIRA,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,SUMARÉ,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,JAGUARIÚNA,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,PEDREIRA,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,ITATIBA,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,MONTE MOR,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,ITUPEVA,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,NOVA ODESSA,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,COSMÓPOLIS,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,ELIAS FAUSTO,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,JUNDIAÍ,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,SANTO ANTÔNIO DE POSSE,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,AMPARO,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,ARTUR NOGUEIRA,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,SALTO,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,JARINU,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,VÁRZEA PAULISTA,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,CABREÚVA,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,ITU,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,CAPIVARI,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,SERRA NEGRA,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,AMERICANA,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,CAMPINAS,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,HORTOLÂNDIA,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,INDAIATUBA,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,LIMEIRA,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,PIRACICABA,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,RIO CLARO,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,RIO DAS PEDRAS,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,SANTA BÁRBARA D'OESTE,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,SÃO PEDRO,FORA,,na ANCORE: SP FORA – motos +R$20. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,PRAIA GRANDE,FORA,,na ANCORE: SP2 FORA – +R$10 exceto caminhão; rastreador motos e carros ≥ R$75 mil. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,MONGAGUÁ,FORA,,na ANCORE: SP2 FORA – +R$10 exceto caminhão; rastreador motos e carros ≥ R$75 mil. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,SÃO VICENTE,FORA,,na ANCORE: SP2 FORA – +R$10 exceto caminhão; rastreador motos e carros ≥ R$75 mil. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,SANTOS,FORA,,na ANCORE: SP2 FORA – +R$10 exceto caminhão; rastreador motos e carros ≥ R$75 mil. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,CUBATÃO,FORA,,na ANCORE: SP2 FORA – +R$10 exceto caminhão; rastreador motos e carros ≥ R$75 mil. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,GUARUJÁ,FORA,,na ANCORE: SP2 FORA – +R$10 exceto caminhão; rastreador motos e carros ≥ R$75 mil. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,COTIA,FORA,,na ANCORE: SP2 FORA – +R$10 exceto caminhão; rastreador motos e carros ≥ R$75 mil. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,RIBEIRÃO PRETO,FORA,,na ANCORE: RIBEIRÃO PRETO – motos com rastreador obrigatório. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,BONFIM PAULISTA,FORA,,na ANCORE: RIBEIRÃO PRETO – motos com rastreador obrigatório. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,SERRANA,FORA,,na ANCORE: RIBEIRÃO PRETO – motos com rastreador obrigatório. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,SERTÃOZINHO,FORA,,na ANCORE: RIBEIRÃO PRETO – motos com rastreador obrigatório. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,BRODOWSKI,FORA,,na ANCORE: RIBEIRÃO PRETO – motos com rastreador obrigatório. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA
+valle,CIDADE,SP,BARRINHA,FORA,,na ANCORE: RIBEIRÃO PRETO – motos com rastreador obrigatório. A VALLE não tem essa regional no CRM (16/12/2026): o que não é DENTRO é FORA

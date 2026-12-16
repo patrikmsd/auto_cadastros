@@ -1,0 +1,62 @@
+empresa_slug,regional,codigo,nome,cota_pct,cota_obs,variacao,situacao
+valle,CAMINHÕES,,CAMINHÕES FLAT,,,,lista completa · CRM id 65042 · tela Tabelas de Preços 16/12/2026
+valle,CAMINHÕES,,CAMINHÕES FLAT (URBANO),,,URBANO,lista completa · CRM id 65047 · tela Tabelas de Preços 16/12/2026
+valle,DENTRO,,CAMINHÕES FLAT,,,,lista completa · CRM id 65042 · tela Tabelas de Preços 16/12/2026
+valle,DENTRO,,CAMINHÕES FLAT (URBANO),,,URBANO,lista completa · CRM id 65047 · tela Tabelas de Preços 16/12/2026
+valle,DENTRO,,ESPECIAL LEVES (10%),0.1,,,lista completa · CRM id 23920 · tela Tabelas de Preços 16/12/2026
+valle,DENTRO,,ESPECIAL LEVES (8%),0.08,,,lista completa · CRM id 23800 · tela Tabelas de Preços 16/12/2026
+valle,DENTRO,,ESPECIAL MOTO (15%),0.15,,,lista completa · CRM id 38675 · tela Tabelas de Preços 16/12/2026
+valle,DENTRO,,ESPECIAL PICK-UPS (10%),0.1,,,lista completa · CRM id 23921 · tela Tabelas de Preços 16/12/2026
+valle,DENTRO,,ESPECIAL PICK-UPS (8%),0.08,,,lista completa · CRM id 23807 · tela Tabelas de Preços 16/12/2026
+valle,DENTRO,,FLAT LEVES E PICK-UPS (4%),0.04,,,lista completa · CRM id 23711 · tela Tabelas de Preços 16/12/2026
+valle,DENTRO,,FLAT MOTOCICLETAS,,fixo por cc,,lista completa · CRM id 23802 · tela Tabelas de Preços 16/12/2026
+valle,DENTRO,,FORD TERRITORY FLEX (6%),0.06,,,lista completa · CRM id 23918 · tela Tabelas de Preços 16/12/2026
+valle,DENTRO,,LEVES (4%),0.04,,,lista completa · CRM id 23708 · tela Tabelas de Preços 16/12/2026
+valle,DENTRO,,LEVES (6%),0.06,,,lista completa · CRM id 23776 · tela Tabelas de Preços 16/12/2026
+valle,DENTRO,,LEVES (7%) (HIBRIDO),0.07,,HÍBRIDO,lista completa · CRM id 49472 · tela Tabelas de Preços 16/12/2026
+valle,DENTRO,,LEVES FUSION A PARTIR 2013 (6%),0.06,,,lista completa · CRM id 23912 · tela Tabelas de Preços 16/12/2026
+valle,DENTRO,,MOTOCICLETAS (CC) (DENTRO),,fixo por cc,,lista completa · CRM id 23799 · tela Tabelas de Preços 16/12/2026
+valle,DENTRO,,PICK-UPS (7%) (HÍBRIDO),0.07,,HÍBRIDO,lista completa · CRM id 49505 · tela Tabelas de Preços 16/12/2026
+valle,DENTRO,,PICK-UPS DIESEL (7%),0.07,,,lista completa · CRM id 23781 · tela Tabelas de Preços 16/12/2026
+valle,DENTRO,,PICK-UPS FLEX (6%),0.06,,,lista completa · CRM id 23778 · tela Tabelas de Preços 16/12/2026
+valle,DENTRO,,PICK-UPS FLEX (8%) TAXI/UBER,0.08,,,lista completa · CRM id 58489 · tela Tabelas de Preços 16/12/2026
+valle,DENTRO,,"TAXI, UBER E OUTROS (6%)",0.06,,,lista completa · CRM id 23926 · tela Tabelas de Preços 16/12/2026
+valle,FORA,,CAMINHÕES FLAT,,,,lista completa · CRM id 65042 · tela Tabelas de Preços 16/12/2026
+valle,FORA,,CAMINHÕES FLAT (URBANO),,,URBANO,lista completa · CRM id 65047 · tela Tabelas de Preços 16/12/2026
+valle,FORA,,ESPECIAL LEVES (10%),0.1,,,lista completa · CRM id 23920 · tela Tabelas de Preços 16/12/2026
+valle,FORA,,ESPECIAL LEVES (8%),0.08,,,lista completa · CRM id 23800 · tela Tabelas de Preços 16/12/2026
+valle,FORA,,ESPECIAL MOTO (15%),0.15,,,lista completa · CRM id 38675 · tela Tabelas de Preços 16/12/2026
+valle,FORA,,ESPECIAL PICK-UPS (10%),0.1,,,lista completa · CRM id 23921 · tela Tabelas de Preços 16/12/2026
+valle,FORA,,ESPECIAL PICK-UPS (8%),0.08,,,lista completa · CRM id 23807 · tela Tabelas de Preços 16/12/2026
+valle,FORA,,FLAT LEVES E PICK-UPS (4%),0.04,,,lista completa · CRM id 23711 · tela Tabelas de Preços 16/12/2026
+valle,FORA,,FLAT MOTOCICLETAS,,fixo por cc,,lista completa · CRM id 23802 · tela Tabelas de Preços 16/12/2026
+valle,FORA,,FORD TERRITORY FLEX (7%),0.07,,,lista completa · CRM id 23919 · tela Tabelas de Preços 16/12/2026
+valle,FORA,,LEVES (5%),0.05,,,lista completa · CRM id 23850 · tela Tabelas de Preços 16/12/2026
+valle,FORA,,LEVES (7%),0.07,,,lista completa · CRM id 23794 · tela Tabelas de Preços 16/12/2026
+valle,FORA,,LEVES (8%) (HIBRIDO),0.08,,HÍBRIDO,lista completa · CRM id 49481 · tela Tabelas de Preços 16/12/2026
+valle,FORA,,LEVES FUSION A PARTIR 2013 (7%),0.07,,,lista completa · CRM id 23913 · tela Tabelas de Preços 16/12/2026
+valle,FORA,,MOTOCICLETAS (CC) (FORA),,fixo por cc,,lista completa · CRM id 23801 · tela Tabelas de Preços 16/12/2026
+valle,FORA,,PICK-UPS (8%) (HÍBRIDO),0.08,,HÍBRIDO,lista completa · CRM id 49510 · tela Tabelas de Preços 16/12/2026
+valle,FORA,,PICK-UPS DIESEL (8%),0.08,,,lista completa · CRM id 23796 · tela Tabelas de Preços 16/12/2026
+valle,FORA,,PICK-UPS FLEX (7%),0.07,,,lista completa · CRM id 23798 · tela Tabelas de Preços 16/12/2026
+valle,FORA,,PICK-UPS FLEX (8%) TAXI/UBER,0.08,,,lista completa · CRM id 58489 · tela Tabelas de Preços 16/12/2026
+valle,FORA,,"TAXI, UBER E OUTROS (7%)",0.07,,,lista completa · CRM id 23927 · tela Tabelas de Preços 16/12/2026
+valle,PERNAMBUCO,,CAMINHÕES FLAT,,,,lista completa · CRM id 65042 · tela Tabelas de Preços 16/12/2026
+valle,PERNAMBUCO,,CAMINHÕES FLAT (URBANO),,,URBANO,lista completa · CRM id 65047 · tela Tabelas de Preços 16/12/2026
+valle,PERNAMBUCO,,ESPECIAL LEVES (10%),0.1,,,lista completa · CRM id 23920 · tela Tabelas de Preços 16/12/2026
+valle,PERNAMBUCO,,ESPECIAL LEVES (8%),0.08,,,lista completa · CRM id 23800 · tela Tabelas de Preços 16/12/2026
+valle,PERNAMBUCO,,ESPECIAL MOTO (15%),0.15,,,lista completa · CRM id 48437 · tela Tabelas de Preços 16/12/2026
+valle,PERNAMBUCO,,ESPECIAL PICK-UPS (10%),0.1,,,lista completa · CRM id 23921 · tela Tabelas de Preços 16/12/2026
+valle,PERNAMBUCO,,ESPECIAL PICK-UPS (8%),0.08,,,lista completa · CRM id 23807 · tela Tabelas de Preços 16/12/2026
+valle,PERNAMBUCO,,FLAT LEVES E PICK-UPS (4%),0.04,,,lista completa · CRM id 23711 · tela Tabelas de Preços 16/12/2026
+valle,PERNAMBUCO,,FLAT MOTOCICLETAS,,fixo por cc,,lista completa · CRM id 48438 · tela Tabelas de Preços 16/12/2026
+valle,PERNAMBUCO,,FORD TERRITORY FLEX (7%),0.07,,,lista completa · CRM id 23919 · tela Tabelas de Preços 16/12/2026
+valle,PERNAMBUCO,,LEVES (5%),0.05,,,lista completa · CRM id 23850 · tela Tabelas de Preços 16/12/2026
+valle,PERNAMBUCO,,LEVES (7%),0.07,,,lista completa · CRM id 23794 · tela Tabelas de Preços 16/12/2026
+valle,PERNAMBUCO,,LEVES FUSION A PARTIR 2013 (7%),0.07,,,lista completa · CRM id 23913 · tela Tabelas de Preços 16/12/2026
+valle,PERNAMBUCO,,MOTOCICLETAS (CC),,fixo por cc,,lista completa · CRM id 48439 · tela Tabelas de Preços 16/12/2026
+valle,PERNAMBUCO,,PICK-UPS (8%) (HÍBRIDO),0.08,,HÍBRIDO,lista completa · CRM id 49510 · tela Tabelas de Preços 16/12/2026
+valle,PERNAMBUCO,,PICK-UPS DIESEL (8%),0.08,,,lista completa · CRM id 23796 · tela Tabelas de Preços 16/12/2026
+valle,PERNAMBUCO,,PICK-UPS FLEX (7%),0.07,,,lista completa · CRM id 23798 · tela Tabelas de Preços 16/12/2026
+valle,PERNAMBUCO,,PICK-UPS FLEX (8%) TAXI/UBER,0.08,,,lista completa · CRM id 58489 · tela Tabelas de Preços 16/12/2026
+valle,PERNAMBUCO,,"TAXI, UBER E OUTROS (7%)",0.07,,,lista completa · CRM id 23927 · tela Tabelas de Preços 16/12/2026

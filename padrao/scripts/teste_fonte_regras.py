@@ -6,6 +6,7 @@ Uso, da raiz do projeto:  python -m padrao.scripts.teste_fonte_regras
 Confere o que mais importa: que as duas fontes digam a MESMA coisa nas conferências por código, e que
 qualquer problema nos CSV derrube para a planilha em vez de deixar o robô conferir com regra pela metade.
 """
+import re
 import shutil
 import sys
 import tempfile
@@ -68,7 +69,9 @@ caso("o prompt da planilha continua como era", "<planilha_regras>" in prompt_pla
 caso("instrução da planilha sai do molde único", dt.INSTRUCOES, dt.INSTRUCOES_MOLDE.format(onde="aba", a="a"))
 caso("instrução dos CSV sai do mesmo molde",
      dt.INSTRUCOES_CSV.startswith(dt.INSTRUCOES_MOLDE.format(onde="bloco", a="o")), True)
-caso("o molde cita os 4 lugares de dado", dt.INSTRUCOES_MOLDE.count("{onde}"), 4)
+caso("o molde cita os 4 blocos de dado pelo nome",
+     sorted(set(re.findall(r"\{onde\} ([A-Z_]+)", dt.INSTRUCOES_MOLDE))),
+     ["ESCOLHA_TABELA", "EXCECOES", "REGIONAL", "TABELAS_CRM"])
 
 # --- 2. sem os CSV, o robô volta para a planilha sozinho -------------------------------------------
 com(pasta=RAIZ / "padrao" / "nao-existe")
