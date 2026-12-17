@@ -59,20 +59,40 @@ def perguntar_gpt_json(tarefa, sistema, conteudo, esquema, modelo=None, esforco=
     return _enviar(tarefa, corpo)
 
 
+def _imagem_para_ia(img):
+    """(tipo, base64) que a OpenAI aceita, pelo CONTEÚDO do arquivo, não pela extensão. Uma imagem que ela não
+    consegue abrir derruba o pedido inteiro (400 image_parse_error). Em 16/12/2026 o card B2N9qQQPDq tinha um
+    PNG "CgBI" (formato só de iPhone) salvo como .jpg: a resposta inteira dos documentos caiu por causa dele.
+    - JPEG de verdade: vai como está;
+    - PNG: fundo branco (o PNG do app CDT tem fundo transparente e a IA vê tudo preto);
+    - outro formato que o OpenCV abre (webp, bmp...): vira JPEG;
+    - não abre: vai uma imagem branca escrita "imagem ilegível", no mesmo lugar (a ordem das fotos não muda)."""
+    import cv2
+    import numpy as np
+
+    from .ocr import ler_imagem
+
+    inicio = open(img, "rb").read(8)
+    if inicio[:3] == b"\xff\xd8\xff":
+        return "jpeg", base64.b64encode(open(img, "rb").read()).decode()
+    aberta = ler_imagem(img)
+    if aberta is not None:
+        if inicio.startswith(b"\x89PNG"):
+            return "png", base64.b64encode(cv2.imencode(".png", aberta)[1].tobytes()).decode()
+        return "jpeg", base64.b64encode(cv2.imencode(".jpg", aberta, [cv2.IMWRITE_JPEG_QUALITY, 92])[1].tobytes()).decode()
+    print(f"   ⚠️  imagem que não abre (formato não suportado ou arquivo estragado), vai como 'ilegível': {img}")
+    branca = np.full((300, 900, 3), 255, np.uint8)
+    cv2.putText(branca, "IMAGEM ILEGIVEL", (60, 140), cv2.FONT_HERSHEY_SIMPLEX, 2, (0, 0, 0), 4)
+    cv2.putText(branca, "formato nao suportado ou arquivo estragado", (60, 210), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (0, 0, 0), 2)
+    return "jpeg", base64.b64encode(cv2.imencode(".jpg", branca)[1].tobytes()).decode()
+
+
 def perguntar_gpt(tarefa, texto, imagens=(), modelo=None, detalhe="high", esforco=None):
     """texto + imagens (caminhos) → dict. Mostra e registra o custo da chamada."""
     modelo = modelo or MODELO
     conteudo = [{"type": "text", "text": texto}]
     for img in imagens:
-        tipo = "png" if str(img).lower().endswith(".png") else "jpeg"
-        if tipo == "png":  # PNG do app CDT tem fundo transparente: a IA vê tudo preto. Põe fundo branco.
-            import cv2
-
-            from .ocr import ler_imagem
-
-            b64 = base64.b64encode(cv2.imencode(".png", ler_imagem(img))[1].tobytes()).decode()
-        else:
-            b64 = base64.b64encode(open(img, "rb").read()).decode()
+        tipo, b64 = _imagem_para_ia(img)
         conteudo.append({"type": "image_url", "image_url": {"url": f"data:image/{tipo};base64,{b64}", "detail": detalhe}})
     corpo = {"model": modelo, "response_format": {"type": "json_object"}, "messages": [{"role": "user", "content": conteudo}]}
     if esforco:  # quanto o modelo "pensa" antes de responder (low, medium, high): é o que mais pesa no custo

@@ -2,6 +2,7 @@
 import os
 import re
 import sys
+import threading
 import time
 import unicodedata
 from urllib.parse import urlparse
@@ -11,6 +12,10 @@ from playwright.sync_api import Error as PWErro
 from . import config
 
 BLOQUEADOS = []
+# Vários cards ao mesmo tempo no assistente: um navegador por vez entra no CRM (e faz login, se a sessão venceu).
+# Assim dois cards não fazem login em dobro nem gravam o arquivo da sessão ao mesmo tempo. Depois de entrar,
+# cada card segue no navegador dele, em paralelo.
+_ENTRANDO = threading.RLock()
 
 # O PowerCRM usa POST até para LER. Só estes caminhos (mapeados em 28/10/2026) podem passar;
 # qualquer outro POST/PUT/PATCH/DELETE é cancelado e registrado.
@@ -91,9 +96,17 @@ def acesso_expirou(page):
     return page.get_by_text("Seu acesso expirou").first.is_visible()
 
 
-def esquecer_sessao():
-    """Apaga a sessão vencida: o próximo abrir() cai no login com janela."""
-    arquivo_sessao().unlink(missing_ok=True)
+def esquecer_sessao(carregada_em=None):
+    """Apaga a sessão vencida: o próximo abrir() cai no login com janela.
+    carregada_em (time.time() de antes de abrir): se outro card já salvou uma sessão nova depois disso, ela fica."""
+    with _ENTRANDO:
+        arquivo = arquivo_sessao()
+        try:
+            if carregada_em and arquivo.stat().st_mtime > carregada_em:
+                return
+        except OSError:
+            return
+        arquivo.unlink(missing_ok=True)
 
 
 def _login_automatico(page):
@@ -144,6 +157,11 @@ def _falhou_sem_tela(ctx, motivo):
 
 
 def abrir(playwright, headless=True, login_automatico=False, _sem_janela_tentado=False):
+    with _ENTRANDO:
+        return _abrir(playwright, headless, login_automatico, _sem_janela_tentado)
+
+
+def _abrir(playwright, headless=True, login_automatico=False, _sem_janela_tentado=False):
     """Usa a sessão salva, sem janela (headless). Sessão vencida ou ausente:
     - login_automatico (e login/password no .env): entra sozinho SEM janela, escolhe a empresa do .env (empresa=,
       padrão ANCORE PROTEÇÃO VEICULAR) e salva a sessão. Se em 3 minutos não chegar ao CRM: no servidor sem tela

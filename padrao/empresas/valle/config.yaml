@@ -20,16 +20,31 @@ empresa:
 confirmado_em: "2026-12-15"
 confirmado_por: "Patrik (canal Projeto cadastro)"
 
-# Mesma configuração técnica da ANCORE (isto é configuração do CRM, não regra de negócio).
+# Um servidor por empresa (python -m robo.assistente --empresa valle): porta e pasta de saída próprias.
+servidor:
+  porta: 8781
+  simultaneos: 4   # cards ao mesmo tempo (um por analista + o automático); cada um abre um navegador
+
+# Como a empresa aparece no painel da extensão, nos selos do funil e no /admin.
+visual:
+  rotulo: VALLE
+  cor: "#1e8a4c"
+
+# Configuração do CRM DENTRO da empresa Valle, lida na tela do funil em 16/12/2026 (só leitura, com o login do
+# robô). NÃO é a da ANCORE: até esse dia este arquivo repetia o funil e as tags da ANCORE, e o CRM da Valle
+# redirecionava para outro funil (a busca de card e o filtro automático voltariam vazios).
 crm:
-  funil_vendas: "5018e464-ff6a-4663-a928-553468fc9228"
-  tags_analisar: ["26770", "26990"]   # PENDENCIAS LEVES, CADASTRO COMPLETO
-  vistoria: ["3", "4"]                # Em aprovação, Retornadas
+  id_empresa: 967                     # window.currentCompanyId: é por ele que a extensão sabe que a aba é da Valle
+  funil_vendas: "a2e8ee14-635a-4426-96bf-a111519fb98f"   # funil "Vendas" (o único da Valle)
+  tags_analisar: ["27232", "26498"]   # ANALISAR - CADASTRO COM PENDENCIAS LEVES, ANALISAR - CONTRATO COMPLETO
+  # existe também 27233 "REANALISE - CADASTRO AJUSTADO PELO COMERCIAL": fora até alguém confirmar que entra
+  vistoria: ["3", "4"]                # Em aprovação, Retornadas (mesmos números da ANCORE)
   filtro_desde: "2020-01-01"
 
 analistas:
-  nomes: [ESTER, ESTER DIAS, JEFFERSON, PAMMELA, MARIA CLARA, SILVIA, LUANA, CINTIA, THAYNA,
-          HELOISE, BARBARA, CARINA, GEOVANNA, AMANDA, VITORIA, KEITY, NICOLAS, GUILHERME]
+  # tags de analista que existem no CRM da Valle (16/12/2026): GEOVANNA ALVES e ESTER SENA são os nomes de lá
+  nomes: [JEFFERSON, PAMMELA, MARIA CLARA, GEOVANNA ALVES, SILVIA, CINTIA, THAYNA, HELOISE, BARBARA, CARINA,
+          AMANDA, VITORIA, ESTER SENA]
   liberadas: [BARBARA, CINTIA]
 
 regras:

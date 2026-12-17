@@ -6,9 +6,10 @@ Cotação do dólar: "dolar" no .env (padrão 5,40).
 """
 import csv
 import re
+import threading
 from datetime import datetime
 
-from . import config
+from . import config, por_card
 
 PRECOS = {
     "gpt-4o-mini": (0.15, 0.075, 0.60),
@@ -29,7 +30,8 @@ PRECOS_PAGINA = {  # OCR cobrado por página: US$ por 1.000 páginas (só texto,
 GRATIS = ("gemini",)  # faixa grátis do Google AI Studio: custo zero, mas registra os tokens
 ARQUIVO = config.PASTA_SAIDA / "custos_ia.csv"
 DOLAR = float(config.ENV.get("dolar", "5.40").replace(",", "."))
-DESTA_EXECUCAO = []  # (tarefa, modelo, US$) de cada chamada feita nesta execução
+DESTA_EXECUCAO = por_card.Lista()  # (tarefa, modelo, US$) de cada chamada desta execução (no assistente: deste card)
+_GRAVANDO = threading.Lock()  # vários cards ao mesmo tempo no assistente: uma linha por vez no CSV
 
 
 def _preco(modelo):
@@ -50,16 +52,10 @@ def registrar(tarefa, modelo, entrada, saida, cache=0, raciocinio=0):
         dolares, texto = None, "preço desconhecido: inclua o modelo em PRECOS (robo/custo_ia.py)"
     print(f"   💲 {tarefa} · {modelo} · tokens: entrada {entrada} (cache {cache}) · saída {saida}"
           + (f" · raciocínio {raciocinio}" if raciocinio else "") + f" · {texto}")
-    novo = not ARQUIVO.exists()
-    ARQUIVO.parent.mkdir(parents=True, exist_ok=True)
-    with ARQUIVO.open("a", newline="", encoding="utf-8-sig") as f:
-        w = csv.writer(f, delimiter=";")
-        if novo:
-            w.writerow(["data_hora", "tarefa", "modelo", "tokens_entrada", "tokens_cache", "tokens_saida",
-                        "tokens_raciocinio", "custo_usd", "custo_brl"])
-        w.writerow([f"{datetime.now():%d/%m/%Y %H:%M:%S}", tarefa, modelo, entrada, cache, saida, raciocinio,
-                    "" if dolares is None else f"{dolares:.6f}".replace(".", ","),
-                    "" if dolares is None else f"{dolares * DOLAR:.6f}".replace(".", ",")])
+    with _GRAVANDO:
+        _gravar(ARQUIVO, [f"{datetime.now():%d/%m/%Y %H:%M:%S}", tarefa, modelo, entrada, cache, saida, raciocinio,
+                          "" if dolares is None else f"{dolares:.6f}".replace(".", ","),
+                          "" if dolares is None else f"{dolares * DOLAR:.6f}".replace(".", ",")])
     DESTA_EXECUCAO.append((tarefa, modelo, dolares))
     return dolares
 
@@ -70,17 +66,23 @@ def registrar_paginas(tarefa, modelo, paginas, estruturado=False):
     dolares = paginas * preco[estruturado] / 1000 if preco else None
     texto = f"US$ {dolares:.5f} (≈ R$ {dolares * DOLAR:.4f})" if preco else "preço desconhecido: inclua em PRECOS_PAGINA"
     print(f"   💲 {tarefa} · {modelo} · {paginas} página(s){' com extração' if estruturado else ''} · {texto}")
-    novo = not ARQUIVO.exists()
-    with ARQUIVO.open("a", newline="", encoding="utf-8-sig") as f:
+    with _GRAVANDO:
+        _gravar(ARQUIVO, [f"{datetime.now():%d/%m/%Y %H:%M:%S}", tarefa, f"{modelo} ({paginas} pág.)", paginas, 0, 0, 0,
+                          "" if dolares is None else f"{dolares:.6f}".replace(".", ","),
+                          "" if dolares is None else f"{dolares * DOLAR:.6f}".replace(".", ",")])
+    DESTA_EXECUCAO.append((tarefa, modelo, dolares))
+    return dolares
+
+
+def _gravar(arquivo, linha):
+    novo = not arquivo.exists()
+    arquivo.parent.mkdir(parents=True, exist_ok=True)
+    with arquivo.open("a", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f, delimiter=";")
         if novo:
             w.writerow(["data_hora", "tarefa", "modelo", "tokens_entrada", "tokens_cache", "tokens_saida",
                         "tokens_raciocinio", "custo_usd", "custo_brl"])
-        w.writerow([f"{datetime.now():%d/%m/%Y %H:%M:%S}", tarefa, f"{modelo} ({paginas} pág.)", paginas, 0, 0, 0,
-                    "" if dolares is None else f"{dolares:.6f}".replace(".", ","),
-                    "" if dolares is None else f"{dolares * DOLAR:.6f}".replace(".", ",")])
-    DESTA_EXECUCAO.append((tarefa, modelo, dolares))
-    return dolares
+        w.writerow(linha)
 
 
 def total():

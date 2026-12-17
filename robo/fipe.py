@@ -18,6 +18,7 @@ já descritas). Respostas da FIPE ficam em cache (saida/fipe_cache.json).
 import difflib
 import json
 import re
+import threading
 import time
 import unicodedata
 import urllib.parse
@@ -39,6 +40,7 @@ APELIDOS = {"VOLKSWAGEN": "VW", "CHEVROLET": "GM", "CHEV": "GM", "MERCEDES": "ME
 COMUNS = {"FLEX", "AUT", "MEC", "AUT.", "MEC.", "4P", "2P", "5P", "16V", "8V", "12V", "24V", "SEDAN", "TB", "TURBO", "GASOLINA", "DIESEL"}
 
 _cache = None
+_TRAVA_CACHE = threading.Lock()  # vários cards ao mesmo tempo no assistente
 
 
 def _norm(t):
@@ -49,8 +51,9 @@ def _norm(t):
 
 def _post(endpoint, dados):
     global _cache
-    if _cache is None:
-        _cache = json.loads(CACHE.read_text(encoding="utf-8")) if CACHE.exists() else {}
+    with _TRAVA_CACHE:
+        if _cache is None:
+            _cache = json.loads(CACHE.read_text(encoding="utf-8")) if CACHE.exists() else {}
     chave = endpoint + "?" + urllib.parse.urlencode(sorted(dados.items()))
     if chave not in _cache:
         pedido = urllib.request.Request(API + endpoint, data=urllib.parse.urlencode(dados).encode(), headers={
@@ -66,8 +69,9 @@ def _post(endpoint, dados):
                 time.sleep(3 * (tentativa + 1))
         if endpoint == "ConsultarTabelaDeReferencia":
             return resposta  # muda todo mês: não guarda
-        _cache[chave] = resposta
-        CACHE.write_text(json.dumps(_cache, ensure_ascii=False), encoding="utf-8")
+        with _TRAVA_CACHE:
+            _cache[chave] = resposta
+            CACHE.write_text(json.dumps(_cache, ensure_ascii=False), encoding="utf-8")
     return _cache[chave]
 
 

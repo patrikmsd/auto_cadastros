@@ -171,7 +171,7 @@ def _ao_vivo():
     from .sessao import BLOQUEADOS, GRAVADOS
 
     soma = custo_ia.total()
-    return {"incertezas": incertezas.ANOTADAS, "bloqueados": len(BLOQUEADOS), "gravados": len(GRAVADOS),
+    return {"incertezas": list(incertezas.ANOTADAS), "bloqueados": len(BLOQUEADOS), "gravados": len(GRAVADOS),
             "custos": [{"tarefa": t, "modelo": m, "usd": d} for t, m, d in custo_ia.DESTA_EXECUCAO],
             "custo_total_usd": soma, "dolar": custo_ia.DOLAR}
 

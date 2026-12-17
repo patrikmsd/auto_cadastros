@@ -14,7 +14,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import config, custo_ia
+from . import config, custo_ia, por_card
 from .gpt import perguntar_gpt
 
 PESSOAIS = re.compile(r"documento cnh|comprovante", re.I)
@@ -100,7 +100,8 @@ def analisar(pasta, modelo=None, todas=False, ao_terminar=lambda rotulo, respost
 
     inicio = time.time()
     with ThreadPoolExecutor(8) as ex:
-        resultados = dict(ex.map(uma, fotos_para_analisar(pasta, todas)))
+        # levar: cada foto conta o custo e as dúvidas no card de quem pediu (vários cards ao mesmo tempo no assistente)
+        resultados = dict(ex.map(por_card.levar(uma), fotos_para_analisar(pasta, todas)))
     return resultados, time.time() - inicio
 
 

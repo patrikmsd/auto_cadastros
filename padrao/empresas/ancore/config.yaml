@@ -6,7 +6,18 @@ empresa:
   nome: "ANCORE PROTEÇÃO VEICULAR"   # padrão de `empresa=` no .env; é o texto clicado na tela do CRM
   apelidos: [ANCORE]
 
+# Um servidor por empresa (python -m robo.assistente --empresa ancore). A ANCORE fica na porta de sempre.
+servidor:
+  porta: 8780
+  simultaneos: 4   # cards ao mesmo tempo (um por analista + o automático); cada um abre um navegador
+
+# Como a empresa aparece no painel da extensão, nos selos do funil e no /admin.
+visual:
+  rotulo: ANCORE
+  cor: "#1f5fa8"
+
 crm:
+  id_empresa: 147                     # window.currentCompanyId no CRM (lido em 16/12/2026): a extensão reconhece a aba por ele
   funil_vendas: "5018e464-ff6a-4663-a928-553468fc9228"
   tags_analisar: ["26770", "26990"]   # PENDENCIAS LEVES, CADASTRO COMPLETO
   vistoria: ["3", "4"]                # Em aprovação, Retornadas

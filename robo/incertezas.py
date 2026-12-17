@@ -6,12 +6,14 @@ execuções) e na pasta da execução (incertezas.json). Documento pessoal (CPF,
 import csv
 import json
 import re
+import threading
 from datetime import date, datetime
 
-from . import config
+from . import config, por_card
 
 ARQUIVO = config.PASTA_SAIDA / "incertezas.csv"
-ANOTADAS = []
+ANOTADAS = por_card.Lista()  # no assistente: só as do card desta thread
+_GRAVANDO = threading.Lock()
 PARECIDOS = str.maketrans("TFOQDIBSZG", "1700018526")  # o que OCR/IA confundem em número gravado no metal
 
 
@@ -26,17 +28,19 @@ def anotar(card, campo, valor, motivo, fonte, sensivel=False):
 
 def salvar(pasta_execucao=None):
     """Acrescenta as anotações desta execução ao CSV geral e grava incertezas.json na pasta da execução."""
-    if not ANOTADAS:
+    anotadas = list(ANOTADAS)
+    if not anotadas:
         return
-    novo = not ARQUIVO.exists()
-    ARQUIVO.parent.mkdir(parents=True, exist_ok=True)
-    with ARQUIVO.open("a", newline="", encoding="utf-8-sig") as f:
-        w = csv.DictWriter(f, fieldnames=list(ANOTADAS[0]), delimiter=";")
-        if novo:
-            w.writeheader()
-        w.writerows(ANOTADAS)
+    with _GRAVANDO:  # vários cards ao mesmo tempo no assistente
+        novo = not ARQUIVO.exists()
+        ARQUIVO.parent.mkdir(parents=True, exist_ok=True)
+        with ARQUIVO.open("a", newline="", encoding="utf-8-sig") as f:
+            w = csv.DictWriter(f, fieldnames=list(anotadas[0]), delimiter=";")
+            if novo:
+                w.writeheader()
+            w.writerows(anotadas)
     if pasta_execucao:
-        (pasta_execucao / "incertezas.json").write_text(json.dumps(ANOTADAS, ensure_ascii=False, indent=2), encoding="utf-8")
+        (pasta_execucao / "incertezas.json").write_text(json.dumps(anotadas, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 # ---- conferências que dão certeza (dígito verificador, coerência) ----

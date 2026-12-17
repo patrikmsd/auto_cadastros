@@ -16,7 +16,6 @@ O demo e o lote continuam iguais: este script só reaproveita as peças deles.
 import argparse
 import csv
 import json
-import queue
 import re
 import sys
 import threading
@@ -31,10 +30,10 @@ if __package__ in (None, ""):  # rodando como arquivo (py assistente.py): vira p
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     __package__ = "robo"
 
-from . import config, custo_ia, decidir_tabela, gpt, incertezas, regras, validar_docs
+from . import config, custo_ia, decidir_tabela, gpt, incertezas, por_card, regras, validar_docs
 from .conferir import NOMES
 
-PORTA = 8780
+PORTA = config.PORTA_EMPRESA or 8780  # com --empresa: a porta do config.yaml dela (ANCORE 8780, VALLE 8781)
 VERSAO = 5  # sobe quando a API muda: a página (lida do disco a cada acesso) avisa se o servidor aberto é mais antigo
 PASTA = config.PASTA_SAIDA / "assistente"
 INDICE = PASTA / "indice.json"
@@ -81,8 +80,49 @@ CRLV_CAMPO = {"placa": ("vhclPlates", "Placa"), "chassi": ("vhclChassi", "Chassi
 SITUACAO_CAMPO = {"OK": "ok", "DIVERGENTE": "diverge", "ALERTA": "conferir", "NAO_VERIFICAVEL": "conferir"}
 
 TRABALHOS = {}  # código → situação do trabalho (fila, rodando, pronto, erro, pulado)
-FILA = queue.Queue()
 _trava = threading.Lock()
+# Vários cards ao mesmo tempo: cada analista tem a faixa dela (o card de uma não espera o da outra; os dela vão em
+# ordem) e a análise automática é mais uma faixa, que só pega vaga quando nenhuma analista está esperando.
+# No máximo config.SIMULTANEOS cards rodando. O OCR continua um documento por vez (robo/motor_ocr.py).
+_vez = threading.Condition()  # protege RODANDO e a fila; quem espera vaga dorme aqui
+RODANDO = {}  # pedido → faixa (nome do analista, ou FAIXA_AUTO)
+FAIXA_AUTO = "automático"
+_LENDO_LISTA = "\0lendo a lista do filtro"  # a faixa automática segura uma vaga enquanto lê a lista (abre navegador)
+
+
+class _Fila:
+    """Pedidos dos analistas esperando a vez, na ordem em que chegaram, cada um na faixa de quem pediu primeiro."""
+
+    def __init__(self):
+        self.pedidos = []  # (pedido, faixa)
+
+    def put(self, pedido, faixa):
+        with _vez:
+            self.pedidos.append((pedido, faixa))
+            _vez.notify_all()
+
+    def tirar_todos(self):
+        with _vez:
+            tirados = [p for p, _ in self.pedidos]
+            self.pedidos.clear()
+            return tirados
+
+    def empty(self):
+        return not self.pedidos
+
+    def livre(self):
+        """O próximo pedido que pode começar já: há vaga e a faixa dele está parada. Chamar com _vez."""
+        if len(RODANDO) >= config.SIMULTANEOS:
+            return None
+        ocupadas = set(RODANDO.values())
+        return next(((p, f) for p, f in self.pedidos if f not in ocupadas), None)
+
+    def analista_esperando(self):
+        with _vez:
+            return self.livre() is not None
+
+
+FILA = _Fila()
 
 
 def _gravar_indice():
@@ -757,6 +797,7 @@ def montar(pasta_card, r, codigo, segundos=None, custo=None):
     galeria = [{"rotulo": f["rotulo"], "origem": _origem(f), "data": f.get("data") or "", "analise": vistas.get(f["rotulo"]),
                 "lida_como": lida.get(f["rotulo"], ""), "usada_como": usada.get(f["rotulo"], ""), "fora_do_lugar": fora.get(f["rotulo"], "")}
                for f in fotos if f["rotulo"] in imagens]
+    _contornar(pasta_card, campos, imagens, {rot for doc, rot in fotos_ia.items() if doc != "selfie do associado"} | set(ocr))
     return {
         "codigo": codigo, "placa": placa, "veiculo": card["veiculo"], "situacao": r["situacao"],
         "analisado_em": f"{datetime.now():%d/%m/%Y %H:%M}", "segundos": segundos, "custo_rs": custo,
@@ -774,6 +815,39 @@ def montar(pasta_card, r, codigo, segundos=None, custo=None):
         "incertezas": [x for x in incertezas.ANOTADAS if x["card"] == placa],
         "_imagens": imagens,
     }
+
+
+def _contornar(pasta_card, campos, imagens, documentos):
+    """Põe em cada campo lido de um documento a `caixa` de onde o valor está na foto (fração 0-1), para a extensão
+    contornar. Usa o OCR local (de graça), uma foto por vez; guarda em contornos.json para não reler. Falhar aqui
+    nunca derruba o card: o campo só fica sem contorno."""
+    from . import contorno
+
+    cache_arq = pasta_card / "contornos.json"
+    cache = _ler_json(cache_arq)
+    por_foto = {}
+    for c in campos:
+        valor = str(c.get("encontrado") or "")
+        if c.get("foto") in documentos and valor and not valor.startswith("não encontrado"):
+            por_foto.setdefault(c["foto"], {})[c["nome"]] = valor
+    mudou = False
+    for rot, valores in por_foto.items():
+        chave = f"{rot}\n{imagens.get(rot)}\n{json.dumps(valores, sort_keys=True, ensure_ascii=False)}"
+        if chave not in cache:
+            try:
+                cache[chave] = contorno.localizar(imagens[rot], valores)
+            except Exception as e:
+                print(f"⚠️ contorno de '{rot}' não saiu: {str(e)[:120]}")
+                cache[chave] = {}
+            mudou = True
+        for c in campos:
+            if c.get("foto") == rot and c["nome"] in cache[chave]:
+                c["caixa"] = cache[chave][c["nome"]]
+    if mudou:
+        try:
+            cache_arq.write_text(json.dumps(cache, ensure_ascii=False, indent=1), encoding="utf-8")
+        except OSError:
+            pass
 
 
 def _codigo_do_card(pasta_card):
@@ -821,21 +895,32 @@ def _acrescentar(pedido, chave, valor):
         TRABALHOS[pedido][chave] = TRABALHOS[pedido].get(chave, []) + [valor]
 
 
+_GANCHOS = {}
+
+
 def _acompanhar(pedido):
     """Durante a conferência o lote avisa o painel (etapa, documento lido, foto vista). Aqui esses avisos vão para o
-    trabalho, e a página do assistente anima o card. Devolve uma função que desfaz a troca."""
+    trabalho do card da thread que avisou (por_card.pedido(): vários cards rodam ao mesmo tempo), e a página do
+    assistente anima o card. Os ganchos são instalados uma vez; fora de um card, vai para o painel original.
+    Devolve uma função que não desfaz nada (fica por compatibilidade)."""
     from . import painel
 
-    antes = (painel.etapa, painel.passo, painel.documento, painel.vistoria_foto)
-    painel.etapa = lambda n, titulo: _atualizar(pedido, etapa=titulo[:90], detalhe="")
-    # texto None = a etapa terminou (a FIPE manda passo(None, "confirmado")): mostra o resultado
-    painel.passo = lambda grupo, texto, feito="": _atualizar(pedido, detalhe=(texto or feito or "")[:90])
-    painel.documento = lambda rotulo, dados, arquivo: _acrescentar(pedido, "lidos", rotulo)
-    painel.vistoria_foto = lambda rotulo, resposta: _acrescentar(pedido, "vistas", rotulo)
+    with _trava:
+        if not _GANCHOS:
+            _GANCHOS.update(etapa=painel.etapa, passo=painel.passo, documento=painel.documento,
+                            vistoria_foto=painel.vistoria_foto)
 
-    def desfazer():
-        painel.etapa, painel.passo, painel.documento, painel.vistoria_foto = antes
-    return desfazer
+            def gancho(nome, no_card):
+                def chamar(*args, **kwargs):
+                    atual = por_card.pedido()
+                    return no_card(atual, *args, **kwargs) if atual else _GANCHOS[nome](*args, **kwargs)
+                return chamar
+            painel.etapa = gancho("etapa", lambda pd, n, titulo: _atualizar(pd, etapa=titulo[:90], detalhe=""))
+            # texto None = a etapa terminou (a FIPE manda passo(None, "confirmado")): mostra o resultado
+            painel.passo = gancho("passo", lambda pd, grupo, texto, feito="": _atualizar(pd, detalhe=(texto or feito or "")[:90]))
+            painel.documento = gancho("documento", lambda pd, rotulo, dados, arquivo: _acrescentar(pd, "lidos", rotulo))
+            painel.vistoria_foto = gancho("vistoria_foto", lambda pd, rotulo, resposta: _acrescentar(pd, "vistas", rotulo))
+    return lambda: None
 
 
 def miniatura(pedido, i):
@@ -957,7 +1042,7 @@ def analisar(pedido):
     from .sessao import SessaoExpirada, abrir, esquecer_sessao, proteger
 
     incertezas.ANOTADAS.clear()  # o card anterior pode ter parado no meio, antes de guardar(): começa limpo
-    inicio, chamadas = time.time(), len(custo_ia.DESTA_EXECUCAO)
+    inicio, chamadas = time.time(), len(custo_ia.DESTA_EXECUCAO)  # listas deste card (por_card.comecar em _rodar)
     limpo = re.sub(r"\W", "", pedido)
     pasta_exec = PASTA / f"{datetime.now():%Y%m%d-%H%M%S}-{limpo}"
     pasta_exec.mkdir(parents=True, exist_ok=True)
@@ -977,7 +1062,7 @@ def analisar(pedido):
                 achados = buscar_card(page, pedido)
             except SessaoExpirada:  # a sessão salva venceu: apaga e abre a janela para o login (uma vez)
                 browser.close()
-                esquecer_sessao()
+                esquecer_sessao(carregada_em=inicio)  # outro card já entrou de novo depois disso? usa a dele
                 _atualizar(pedido, etapa="sessão do PowerCRM vencida: entrando de novo com o login do .env")
                 browser, ctx, page = abrir(p, login_automatico=True)
                 proteger(ctx)
@@ -987,8 +1072,14 @@ def analisar(pedido):
             _foto_tela(page, pasta_exec, "02_busca")
             if not achados:
                 return _atualizar(pedido, estado="erro", etapa="", erro="nenhum card encontrado com essa busca")
-            # teste oficial: só abre card com a tag da BARBARA (config.ANALISTAS_LIBERADAS)
-            livres = [c for c in achados if config.card_liberado(c["analistas"])]
+            # teste oficial: só abre card com a tag da BARBARA (config.ANALISTAS_LIBERADAS), a não ser que o pedido seja
+            # de quem está em config.IGNORAM_TAGS (Patrik): aí abre qualquer card, com ou sem tag (continua só lendo)
+            with _trava:
+                por = list((TRABALHOS.get(pedido) or {}).get("por") or [])
+            sem_trava = [q for q in por if config.ignora_tags(q)]
+            if sem_trava:
+                print(f"{datetime.now():%H:%M:%S} · {pedido}: pedido de {', '.join(sem_trava)}, tags de analista ignoradas")
+            livres = achados if sem_trava else [c for c in achados if config.card_liberado(c["analistas"])]
             if not livres:
                 tags = ", ".join(achados[0]["analistas"]) or "sem tag de analista"
                 return _atualizar(pedido, estado="pulado", etapa="",
@@ -999,7 +1090,8 @@ def analisar(pedido):
             salvar(pasta_card, "cards_filtro.json", [alvo])
             _atualizar(pedido, placa=alvo["placa"], amostras=identificador(alvo), veiculo=alvo["veiculo"],
                        etapa="lendo o card e baixando as fotos")
-            pasta_fotos, _ = ler_card(page, ctx, alvo, pasta_card, rede, busca=pedido, liberadas=True)
+            pasta_fotos, _ = ler_card(page, ctx, alvo, pasta_card, rede, busca=pedido, liberadas=True,
+                                      ignorar_tags=bool(sem_trava))
         finally:
             browser.close()
             parar.set()
@@ -1058,11 +1150,7 @@ def refazer_desde():
 def reanalisar_tudo():
     """Limpa a fila (o card que está rodando termina) e faz a análise automática começar do zero."""
     cancelados = 0
-    while True:
-        try:
-            pedido = FILA.get_nowait()
-        except queue.Empty:
-            break
+    for pedido in FILA.tirar_todos():
         cancelados += 1
         _atualizar(pedido, estado="cancelado", etapa="", erro="fila limpa pelo admin (reanalisar tudo)")
     _gravar_auto(refazer_desde=time.time())
@@ -1074,13 +1162,8 @@ def reanalisar_tudo():
 def limpar_fila():
     """Tira da fila os pedidos e os cards do lote automático (o que está rodando termina). Os cards tirados ficam
     "cancelado" e o automático não pega de novo: só voltam com pedido de analista ou "reanalisar tudo"."""
-    agora, tirados = time.time(), []
-    while True:
-        try:
-            tirados.append(FILA.get_nowait())
-        except queue.Empty:
-            break
-    tirados += AUTO["pendentes"]
+    agora = time.time()
+    tirados = FILA.tirar_todos() + AUTO["pendentes"]
     AUTO["pendentes"] = []
     for pedido in dict.fromkeys(tirados):
         _atualizar(pedido, estado="cancelado", etapa="", erro="fila limpa pelo admin", fim=agora)
@@ -1159,7 +1242,7 @@ def _proximo_automatico():
                 proxima=time.time() + INTERVALO_AUTO)  # com novos, a hora certa é marcada quando o lote acabar
     print(f"{datetime.now():%H:%M:%S} · análise automática: {len(cards)} card(s) no filtro, {len(livres)} com a tag ({", ".join(sorted(config.ANALISTAS_LIBERADAS)) or "nenhuma"}), "
           f"{len(novos)} novo(s) para analisar")
-    return _proximo_automatico() if novos and FILA.empty() else None  # analista pediu enquanto lia? ele vai primeiro
+    return _proximo_automatico() if novos and not FILA.analista_esperando() else None  # analista esperando vai primeiro
 
 
 def _ultimo_por_codigo():
@@ -1199,28 +1282,58 @@ def situacao_auto():
             "ultima_lista": AUTO["ultima_lista"], "proxima": AUTO["proxima"] or None, "cards": cards}
 
 
-def _trabalhador():
-    while True:
-        try:
-            pedido = FILA.get_nowait()  # pedido de analista sempre primeiro
-        except queue.Empty:
-            pedido = _proximo_automatico()
-            if not pedido:
-                try:
-                    pedido = FILA.get(timeout=3)
-                except queue.Empty:
-                    continue
-        try:
-            analisar(pedido)
-        except BaseException as e:  # SystemExit do login, erro de rede...: o servidor continua de pé
-            _atualizar(pedido, estado="erro", etapa="", erro=str(e)[:200] or type(e).__name__)
-            traceback.print_exc()
-        finally:
-            incertezas.ANOTADAS.clear()
-            del custo_ia.DESTA_EXECUCAO[:]  # o custo de cada card já foi para o resultado e para custos_ia.csv
+def _rodar(pedido):
+    """Um card, do começo ao fim, na thread que o pegou. Ao terminar, devolve a vaga."""
+    por_card.comecar(pedido)  # custo e incertezas deste card numa lista só dele
+    try:
+        analisar(pedido)
+    except BaseException as e:  # SystemExit do login, erro de rede...: o servidor continua de pé
+        _atualizar(pedido, estado="erro", etapa="", erro=str(e)[:200] or type(e).__name__)
+        traceback.print_exc()
+    finally:
+        incertezas.ANOTADAS.clear()
+        del custo_ia.DESTA_EXECUCAO[:]  # o custo de cada card já foi para o resultado e para custos_ia.csv
         if TRABALHOS.get(pedido, {}).get("estado") == "rodando":
             _atualizar(pedido, estado="erro", etapa="", erro="parou sem resultado")
-        if "automático" in (TRABALHOS.get(pedido, {}).get("por") or []) and not AUTO["pendentes"]:
+        with _vez:
+            RODANDO.pop(pedido, None)
+            _vez.notify_all()
+
+
+def _despachante():
+    """Pedidos dos analistas: começa cada um assim que a faixa do analista e uma vaga estiverem livres."""
+    while True:
+        with _vez:
+            while not (item := FILA.livre()):
+                _vez.wait(3)
+            FILA.pedidos.remove(item)
+            RODANDO[item[0]] = item[1]
+        threading.Thread(target=_rodar, args=(item[0],), daemon=True, name=f"card-{item[0]}").start()
+
+
+def _faixa_automatica():
+    """Análise automática: um card por vez, só quando sobra vaga e nenhuma analista está esperando."""
+    while True:
+        with _vez:
+            while (len(RODANDO) >= config.SIMULTANEOS or FAIXA_AUTO in RODANDO.values()
+                   or FILA.livre() is not None):
+                _vez.wait(3)
+            RODANDO[_LENDO_LISTA] = FAIXA_AUTO  # ler a lista abre um navegador: ocupa uma vaga
+        try:
+            pedido = _proximo_automatico()
+        except BaseException:
+            pedido = None
+            traceback.print_exc()
+        with _vez:
+            RODANDO.pop(_LENDO_LISTA, None)
+            if pedido:
+                RODANDO[pedido] = FAIXA_AUTO
+            _vez.notify_all()
+        if not pedido:
+            time.sleep(3)
+            continue
+        _rodar(pedido)
+        if not AUTO["pendentes"]:
             AUTO["proxima"] = time.time() + INTERVALO_AUTO  # lote acabou: espera 1 min antes de ler a lista de novo
 
 
@@ -1306,12 +1419,22 @@ def ips_da_rede():
 
 
 def posicao(pedido):
-    """Lugar na fila (1 = o próximo) e o que está rodando agora, para todo mundo ver a mesma fila."""
+    """Lugar do pedido na faixa de quem pediu (1 = o próximo) e o card que está rodando nessa faixa.
+    Sem pedido (/api/quem): o total na fila e um dos cards rodando."""
+    with _vez:
+        pedidos = list(FILA.pedidos)
+        rodando = dict(RODANDO)
+    faixa = next((f for p, f in pedidos if p == pedido), None)
+    da_faixa = [p for p, f in pedidos if f == faixa] if faixa else []
+    na_frente = [p for p, f in rodando.items() if p != _LENDO_LISTA and (f == faixa or not faixa)]
     with _trava:
-        fila = sorted((k for k, v in TRABALHOS.items() if v.get("estado") == "fila"), key=lambda k: TRABALHOS[k].get("inicio", 0))
-        rodando = next(({"pedido": k, "placa": v.get("placa"), "por": v.get("por") or []}
-                        for k, v in TRABALHOS.items() if v.get("estado") == "rodando"), None)
-    return {"posicao": fila.index(pedido) + 1 if pedido in fila else None, "na_fila": len(fila), "rodando_agora": rodando}
+        def resumo(k):
+            v = TRABALHOS.get(k) or {}
+            return {"pedido": k, "placa": v.get("placa"), "por": v.get("por") or []}
+        agora = resumo(na_frente[0]) if na_frente else None
+    return {"posicao": da_faixa.index(pedido) + 1 if pedido in da_faixa else None, "na_fila": len(pedidos),
+            "rodando_agora": agora, "rodando": len([p for p in rodando if p != _LENDO_LISTA]),
+            "simultaneos": config.SIMULTANEOS}
 
 
 BANCO = PASTA / "assistente.db"  # SQLite: as observações dos analistas (a tela /admin lê daqui)
@@ -1443,6 +1566,7 @@ def situacao_admin():
                        "salva_em": f"{datetime.fromtimestamp(sessao_arq.stat().st_mtime):%d/%m/%Y %H:%M}" if sessao_arq.exists() else None,
                        "empresa": sessao.EMPRESA, "login_automatico": sessao.tem_credenciais(), "sem_tela": sessao.SEM_TELA},
         "fotos_login": fotos,
+        "empresa": config.EMPRESA_VISUAL,
         "auto": situacao_auto(),
         "automaticos_hoje": sum(1 for t in trabalhos if t["estado"] == "pronto" and (t.get("fim") or 0) >= hoje
                                 and "automático" in (t.get("por") or [])),
@@ -1608,7 +1732,7 @@ class Pedido(BaseHTTPRequestHandler):
         if not quem:
             return self._proibido()
         if self.path == "/api/quem":  # a tela de opções da extensão testa a conexão aqui
-            return self._enviar({"analista": quem, "versao": VERSAO, **posicao(None)})
+            return self._enviar({"analista": quem, "versao": VERSAO, "empresa": config.EMPRESA_VISUAL, **posicao(None)})
         m = re.match(r"^/api/situacoes\?c=([\w,-]*)$", self.path)
         if m:  # selos no funil: até 300 códigos por vez
             return self._enviar(situacoes([c for c in m.group(1).split(",") if c][:300]))
@@ -1624,15 +1748,17 @@ class Pedido(BaseHTTPRequestHandler):
                     pedido, t = next(((k, dict(v)) for k, v in TRABALHOS.items() if chave in (k, v.get("codigo"), v.get("placa"))),
                                      (None, {}))
                 # nomes das fotos e telas: a extensão mostra as imagens do card sendo analisadas (/api/miniatura e /api/tela)
+                # motivo: por que foi pulado (tag de outra analista) ou deu erro, para o painel dizer em vez de só "não analisado"
                 return self._enviar({"erro": "card não analisado", "estado": t.get("estado"), "etapa": t.get("etapa"),
+                                     "motivo": t.get("erro") if t.get("estado") in ("pulado", "erro", "cancelado") else None,
                                      "fotos": len(t.get("fotos") or []), "vistas": len(t.get("vistas") or []),
                                      "lidos": len(t.get("lidos") or []), "pedido": pedido, "inicio": t.get("inicio"),
                                      "fase": t.get("fase"), "nomes_fotos": t.get("fotos") or [], "nomes_vistos": t.get("vistas") or [],
                                      "nomes_lidos": t.get("lidos") or [], "telas": [x["titulo"] for x in t.get("telas") or []],
-                                     "por": t.get("por") or [], **posicao(pedido)},
+                                     "por": t.get("por") or [], "empresa": config.EMPRESA_VISUAL, **posicao(pedido)},
                                     status=404)
             res.pop("_imagens", None)
-            return self._enviar(res)
+            return self._enviar({**res, "empresa": config.EMPRESA_VISUAL})
         m = re.match(r"^/api/tela/([\w-]+)/(\d+)$", self.path)
         if m:
             try:
@@ -1654,6 +1780,15 @@ class Pedido(BaseHTTPRequestHandler):
             res = resultado(m.group(1))
             caminho = (res or {}).get("_imagens", {}).get((q.get("r") or [""])[0])
             if caminho and Path(caminho).exists():
+                # c=<campo>: a foto com o contorno de onde o valor daquele campo foi lido
+                campo = next((c for c in (res or {}).get("campos") or [] if c.get("nome") == (q.get("c") or [""])[0]
+                              and c.get("foto") == q["r"][0] and c.get("caixa")), None)
+                if campo and not q.get("mini"):
+                    from . import contorno
+
+                    foto = contorno.desenhar(caminho, campo["caixa"], campo.get("rotulo") or "")
+                    if foto:
+                        return self._enviar(foto, "image/jpeg")
                 if q.get("mini"):
                     foto = reduzida(caminho)
                     if foto:
@@ -1696,7 +1831,7 @@ class Pedido(BaseHTTPRequestHandler):
                 _atualizar(pedido, por=por + [quem])
             return self._enviar({"ok": True, "ja_estava": True, **posicao(pedido)})
         _atualizar(pedido, estado="fila", etapa="", erro="", inicio=time.time(), por=[quem])
-        FILA.put(pedido)
+        FILA.put(pedido, quem)
         print(f"{datetime.now():%H:%M:%S} · {quem} pediu {pedido}")
         return self._enviar({"ok": True, **posicao(pedido)})
 
@@ -1747,6 +1882,8 @@ def main():
             pass
     sys.stdout, sys.stderr = _Log(sys.stdout), _Log(sys.stderr)
     ap = argparse.ArgumentParser()
+    ap.add_argument("--empresa", metavar="SLUG", help="servidor desta empresa (padrao/empresas/SLUG/config.yaml): nome no CRM, "
+                    "funil, tags, analistas, porta e pasta de saída próprios. Sem ela: a empresa do .env, como antes")
     ap.add_argument("--importar", nargs="+", help="pasta(s) de demo já rodada: vira resultado sem abrir o CRM")
     ap.add_argument("--sem-navegador", action="store_true", help="não abre a página do assistente")
     ap.add_argument("--porta", type=int, default=PORTA, help=f"porta do servidor (padrão {PORTA}; a extensão usa {PORTA})")
@@ -1774,8 +1911,11 @@ def main():
     ThreadingHTTPServer.allow_reuse_address = False  # no Windows duas instâncias na mesma porta não dão erro sem isto
     rede = not args.local
     servidor = ThreadingHTTPServer(("0.0.0.0" if rede else "127.0.0.1", args.porta), Pedido)
-    threading.Thread(target=_trabalhador, daemon=True).start()
-    print(f"Assistente em http://127.0.0.1:{args.porta} · SÓ LEITURA no CRM · Ctrl+C para encerrar")
+    threading.Thread(target=_despachante, daemon=True, name="despachante").start()
+    threading.Thread(target=_faixa_automatica, daemon=True, name="automatico").start()
+    print(f"Assistente da {config.EMPRESA_VISUAL['nome']} em http://127.0.0.1:{args.porta} · SÓ LEITURA no CRM · Ctrl+C para encerrar")
+    print(f"   saída em {config.PASTA_SAIDA} · regras: {config.ENV.get('regras_fonte', 'auto')} · analistas liberadas: "
+          f"{', '.join(sorted(config.ANALISTAS_LIBERADAS)) or 'nenhuma'}")
     if rede:
         print("Na rede: " + (" · ".join(f"http://{ip}:{args.porta}" for ip in ips_da_rede()) or "(IP não encontrado)"))
         print(f"   {len(analistas())} analista(s) com chave · crie na administração ou com --nova-chave \"Nome\"")

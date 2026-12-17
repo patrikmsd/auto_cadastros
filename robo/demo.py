@@ -75,7 +75,7 @@ def linhas_veiculo(textos):
 def ocr_documentos(pasta_card, pasta_fotos):
     """RapidOCR local nas fotos de documento: acha placa/chassi/renavam/CPF e compara com o card."""
     import cv2
-    from rapidocr_onnxruntime import RapidOCR
+    from .motor_ocr import RapidOCR
 
     from .ocr import PADROES, cpf_valido, ler_imagem, renavam_valido, valores_do_card
 
@@ -172,7 +172,7 @@ def propor_preenchimento(card, pasta_card, ocr):
                               "parecidos (1/T, 7/F...)" if parecido else "não confirmado pela foto do chassi gravado "
                               f"(leu: {', '.join(gravado) or 'nada'})", origem)
     if not campos.get("vhclEngnNmbr"):
-        from rapidocr_onnxruntime import RapidOCR
+        from .motor_ocr import RapidOCR
 
         from . import extrair
         from .ocr import ler_imagem
@@ -236,7 +236,7 @@ def esconder(nome, valor):
 
 def propor_contato(card, pasta_card, ocr):
     """Aba Contato: CNH (OCR local, pela posição dos rótulos) e comprovante de endereço. Só preenche campo vazio."""
-    from rapidocr_onnxruntime import RapidOCR
+    from .motor_ocr import RapidOCR
 
     from . import extrair
     from .ocr import ler_imagem
@@ -447,6 +447,7 @@ def main():
 
 def _main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--empresa", metavar="SLUG", help="roda como esta empresa (padrao/empresas/SLUG/config.yaml); lido em robo/config.py")
     ap.add_argument("--codigo", default=CARD_TESTE, help=f"código do card ou placa (padrão: card de teste {CARD_TESTE})")
     ap.add_argument("--sem-ocr", action="store_true", help="pula o OCR local das fotos")
     ap.add_argument("--login-automatico", action="store_true")

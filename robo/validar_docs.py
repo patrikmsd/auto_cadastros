@@ -145,7 +145,7 @@ def ocr_da_imagem(pasta_card, rotulo, caminho, ocr):
     extra = json.loads(cache.read_text(encoding="utf-8")) if cache.exists() else {}
     if rotulo not in extra:
         import cv2
-        from rapidocr_onnxruntime import RapidOCR
+        from .motor_ocr import RapidOCR
 
         from .ocr import ler_imagem
 

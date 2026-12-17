@@ -12,7 +12,15 @@
   let retornoAberto = false, enviando = false;  // caixa "o que está errado" no rodapé do painel
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
   const so = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\W/g, "").toUpperCase();
-  const pedir = msg => new Promise(ok => chrome.runtime.sendMessage(msg, r => ok(r || {status: 0})));
+  // número da empresa aberta nesta aba do CRM (ANCORE 147, VALLE 967), posto no <html> por empresa_main.js: o background
+  // manda o pedido só para o servidor daquela empresa
+  const empresaDaAba = () => document.documentElement.dataset.asxEmpresa || "";
+  let empresaSrv = null;  // {rotulo, cor, nome} do servidor que respondeu: aparece no painel e nos selos
+  const pedir = msg => new Promise(ok => chrome.runtime.sendMessage({...msg, empresa: empresaDaAba()}, r => {
+    if (r?.empresa) empresaSrv = r.empresa;
+    ok(r || {status: 0});
+  }));
+  const etiqueta = () => empresaSrv ? `<span class="empresa" style="background:${esc(empresaSrv.cor)}" title="${esc(empresaSrv.nome)}">${esc(empresaSrv.rotulo)}</span>` : "";
   const visivel = el => el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
   // preenchido agora > o que a tela mostra ao vivo (sugestão que já está no campo vira "confere") > o que o servidor disse
   const estadoDe = c => c.nome in preenchidos ? "preenchido" : (c._vivo || c.status);
@@ -317,7 +325,10 @@
         retorno: () => { retornoAberto = true; desenhar(); raiz.getElementById("obs")?.focus(); },
         "retorno-fechar": () => { retornoAberto = false; desenhar(); },
         copiar: () => navigator.clipboard.writeText(c.encontrado).then(() => aviso(`${c.rotulo} copiado.`, true)),
-        foto: () => res?.fotos?.some(f => f.rotulo === b.dataset.rotulo) ? abrirCentral(b.dataset.rotulo) : verFoto(b.dataset.rotulo),
+        foto: () => {  // campo com "caixa": a foto vem do servidor com o contorno de onde o valor foi lido
+          const campo = c?.caixa && c.foto === b.dataset.rotulo ? c.nome : "";
+          res?.fotos?.some(f => f.rotulo === b.dataset.rotulo) ? abrirCentral(b.dataset.rotulo, campo) : verFoto(b.dataset.rotulo, campo);
+        },
         central: () => abrirCentral(),
         "c-fechar": fecharCentral,
         "c-ant": () => irPara(-1),
@@ -348,7 +359,7 @@
     const estado = estadoDe(c);
     const botoes = [
       `<button data-acao="ir" data-nome="${esc(c.nome)}">ir</button>`,
-      c.foto ? `<button data-acao="foto" data-rotulo="${esc(c.foto)}">foto</button>` : "",
+      c.foto ? `<button data-acao="foto" data-nome="${esc(c.nome)}" data-rotulo="${esc(c.foto)}"${c.caixa ? ` class="contorno" title="abre o documento com o lugar de onde o valor foi lido contornado"` : ""}>${c.caixa ? "ver no doc" : "foto"}</button>` : "",
       estado === "preenchido" ? `<button data-acao="desfazer" data-nome="${esc(c.nome)}">desfazer</button>` : "",
       c.pode_preencher && c.encontrado && estado === "sugerido" ? `<button class="pri" data-acao="por" data-nome="${esc(c.nome)}">preencher</button>` : "",
       // card com valor diferente do documento (endereço): troca na tela pelo do documento; o analista confere e salva
@@ -368,7 +379,7 @@
     if (!codigo) { p.innerHTML = ""; fecharPopover(); return; }
     const faltam = res ? res.campos.filter(c => estadoDe(c) === "sugerido" && c.pode_preencher && !errados[c.nome]) : [];
     if (minimizado) {
-      p.innerHTML = `<button class="bolha" data-acao="max">Assistente · ${esc(res?.placa || codigo)}${faltam.length ? ` · ${faltam.length} para preencher` : ""}</button>`;
+      p.innerHTML = `<button class="bolha" data-acao="max">Assistente ${etiqueta()} · ${esc(res?.placa || codigo)}${faltam.length ? ` · ${faltam.length} para preencher` : ""}</button>`;
       return;
     }
     let corpo;
@@ -378,7 +389,10 @@
            <button data-acao="opcoes">opções da extensão</button></div>`
         : s.estado === "carregando" ? `<div class="vazio"><span class="giro"></span> buscando o resultado…</div>`
         : ["fila", "rodando"].includes(s.estado) ? analisando(s)
-        : `<div class="vazio">Este card ainda não foi analisado${s.estado === "erro" ? " (a última tentativa falhou)" : ""}.<br>
+        : s.estado === "pulado" ? `<div class="vazio"><b>O robô não abriu este card.</b><br>${esc(s.motivo || "")}<br>
+           <small>Só abre cards das analistas liberadas neste servidor.</small><br>
+           <button data-acao="analisar">pedir de novo</button></div>`
+        : `<div class="vazio">Este card ainda não foi analisado${s.estado === "erro" ? ` (a última tentativa falhou${s.motivo ? `: ${esc(s.motivo)}` : ""})` : ""}.<br>
            <button class="pri" data-acao="analisar">Analisar este card</button><br><small>O robô só lê o CRM: nada é gravado.</small></div>`;
     } else {
       const grupo = st => res.campos.filter(c => estadoDe(c) === st);
@@ -411,7 +425,7 @@
     const antes = p.querySelector(".corpo")?.scrollTop || 0, foco = raiz.activeElement;
     const focoId = foco?.id, sel = foco && "selectionStart" in foco ? [foco.selectionStart, foco.selectionEnd] : null;
     const abertos = new Set([...p.querySelectorAll("details[open] > summary")].map(s => s.textContent));
-    p.innerHTML = `<div class="painel"><div class="topo"><div class="titulo"><b>Assistente</b> <span class="mono">${esc(res?.placa || "")}</span>${sit ? pill(...sit) : ""}
+    p.innerHTML = `<div class="painel"${empresaSrv ? ` style="border-top:4px solid ${esc(empresaSrv.cor)}"` : ""}><div class="topo"><div class="titulo"><b>Assistente</b>${etiqueta()} <span class="mono">${esc(res?.placa || "")}</span>${sit ? pill(...sit) : ""}
         <div class="sub">${esc(res?.veiculo || codigo)}</div></div><button class="x" data-acao="min" title="minimizar">–</button></div>
         ${faltam.length ? `<button class="tudo" data-acao="tudo">Preencher tudo <span>${faltam.length}</span></button>` : ""}
         <div class="corpo">${corpo}</div>${res ? caixaRetorno() : ""}</div>`;
@@ -475,10 +489,11 @@
   };
   const visiveis = () => res.fotos.filter(FILTROS[central.filtro][1]);
 
-  function abrirCentral(rotulo) {
+  function abrirCentral(rotulo, campo = "") {
     if (!res?.fotos?.length) return aviso("Este resultado não tem a lista de fotos: clique em analisar de novo.");
     fecharPopover();
-    central = {filtro: "todas", i: Math.max(0, res.fotos.findIndex(f => f.rotulo === rotulo)), z: 1, x: 0, y: 0, giro: 0};
+    central = {filtro: "todas", i: Math.max(0, res.fotos.findIndex(f => f.rotulo === rotulo)), z: 1, x: 0, y: 0, giro: 0,
+               campo, rotuloCampo: campo ? rotulo : ""};
     desenharCentral();
   }
 
@@ -533,18 +548,23 @@
            (d && !isNaN(d) ? ` · ${esc(d.toLocaleString("pt-BR"))}` : "");
   }
 
+  // aberta pelo botão de um campo: aquela foto vem com o contorno do campo (guardada à parte da foto sem contorno)
+  const campoDe = rotulo => central?.campo && rotulo === central.rotuloCampo ? central.campo : "";
+  const chaveGrande = rotulo => campoDe(rotulo) ? `${rotulo}\u0000${campoDe(rotulo)}` : rotulo;
+
   // baixa a foto (grande ou miniatura) uma vez e encaixa onde ela já estiver desenhada
   function pedirFoto(rotulo, mini) {
-    const mapa = mini ? minis : grandes, k = (mini ? "m:" : "g:") + rotulo, chave = res.codigo;
-    if (mapa.has(rotulo) || pedindo.has(k)) return;
+    const campo = mini ? "" : campoDe(rotulo), mk = mini ? rotulo : chaveGrande(rotulo);
+    const mapa = mini ? minis : grandes, k = (mini ? "m:" : "g:") + mk, chave = res.codigo;
+    if (mapa.has(mk) || pedindo.has(k)) return;
     pedindo.add(k);
-    pedir({tipo: "imagem", chave, rotulo, mini}).then(r => {
+    pedir({tipo: "imagem", chave, rotulo, mini, campo}).then(r => {
       pedindo.delete(k);
       if (r.status !== 200 || chave !== res?.codigo) return;
-      mapa.set(rotulo, r.dados);
+      mapa.set(mk, r.dados);
       const i = res.fotos.findIndex(f => f.rotulo === rotulo);
       if (mini) raiz.querySelectorAll(`img[data-mi="${i}"]`).forEach(img => { img.src = r.dados; });
-      else if (central?.i === i) {
+      else if (central?.i === i && chaveGrande(rotulo) === mk) {
         const img = raiz.getElementById("c-img");
         img.onload = aplicarZoom;
         img.src = r.dados;
@@ -566,8 +586,9 @@
         <button class="x" data-acao="c-fechar" title="fechar (Esc)">×</button></div>
       <div class="c-meio">
         <div class="c-palco" id="palco">
-          <img id="c-img" src="${grandes.get(f.rotulo) || ""}" alt="" draggable="false">
-          ${grandes.has(f.rotulo) ? "" : `<div class="c-carrega" id="c-carrega"><span class="giro"></span> carregando a foto…</div>`}
+          <img id="c-img" src="${grandes.get(chaveGrande(f.rotulo)) || ""}" alt="" draggable="false">
+          ${grandes.has(chaveGrande(f.rotulo)) ? "" : `<div class="c-carrega" id="c-carrega"><span class="giro"></span> carregando a foto…</div>`}
+          ${campoDe(f.rotulo) ? `<div class="c-contorno">contornado: onde o robô leu <b>${esc(res.campos.find(x => x.nome === central.campo)?.rotulo || "")}</b></div>` : ""}
           <div class="c-origem ${f.origem.startsWith("Anexo") ? "anexo" : ""}">${origemHtml(f)}</div>
           <div class="c-ctrl">
             <button data-acao="c-ant" title="anterior (←)">‹</button><span>${pos < 0 ? "fora do filtro" : `${pos + 1} de ${lista.length}`}</span>
@@ -751,12 +772,13 @@
     if (raiz) raiz.getElementById("pop").hidden = true;
   }
 
-  async function verFoto(rotulo) {
+  async function verFoto(rotulo, campo = "") {
     const z = raiz.getElementById("zoom");
     z.hidden = false;
     z.innerHTML = `<div class="vazio" style="color:#fff"><span class="giro"></span> carregando ${esc(rotulo)}…</div>`;
-    const r = await pedir({tipo: "imagem", chave: res.codigo, rotulo});
-    z.innerHTML = r.status === 200 ? `<figure data-acao="fecharzoom"><img src="${r.dados}" alt=""><figcaption>${esc(rotulo)} · clique ou Esc para fechar</figcaption></figure>`
+    const r = await pedir({tipo: "imagem", chave: res.codigo, rotulo, campo});
+    const rot = campo ? res.campos.find(x => x.nome === campo)?.rotulo : "";
+    z.innerHTML = r.status === 200 ? `<figure data-acao="fecharzoom"><img src="${r.dados}" alt=""><figcaption>${esc(rotulo)}${rot ? ` · contornado: onde o robô leu ${esc(rot)}` : ""} · clique ou Esc para fechar</figcaption></figure>`
       : `<div class="vazio" data-acao="fecharzoom" style="color:#fff">foto indisponível · clique para fechar</div>`;
   }
 
@@ -792,6 +814,7 @@
   const CSS_PAINEL = `
     :host{--txt:#1b2333;--sub:#667085;--borda:#e3e7ef;--card:#fff;--acento:#3157d5;--acentof:#e8eefc;--ia:#7c3aed}
     *{box-sizing:border-box;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+    .empresa{display:inline-block;margin-left:6px;padding:0 7px;border-radius:4px;color:#fff;font:700 10px/17px system-ui;letter-spacing:.05em;vertical-align:middle}
     .painel{position:fixed;top:64px;right:12px;width:370px;max-height:calc(100vh - 80px);display:flex;flex-direction:column;background:var(--card);color:var(--txt);
       border:1px solid var(--borda);border-radius:14px;box-shadow:0 12px 40px rgba(16,24,40,.22);font-size:13px;line-height:1.4;animation:entra .25s ease-out}
     @keyframes entra{from{opacity:0;transform:translateX(20px)}}
@@ -920,6 +943,9 @@
     .c-carrega{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;color:#98a2b3}
     .c-origem{position:absolute;top:10px;left:10px;max-width:calc(100% - 20px);padding:6px 10px;border-radius:7px;background:rgba(11,16,32,.85);border-left:3px solid #3157d5}
     .c-origem.anexo{border-left-color:#a855f7}.c-origem.anexo b{color:#d8b4fe}
+    .c-contorno{position:absolute;top:52px;left:10px;max-width:calc(100% - 20px);padding:5px 10px;border-radius:7px;background:rgba(230,0,0,.88);color:#fff;font-size:12px}
+    .c-contorno b{color:#fff}
+    .botoes button.contorno{border-color:#e60000;color:#c00000}
     .c-ctrl{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:10px;
       background:rgba(11,16,32,.88);white-space:nowrap}
     .c-ctrl button{background:#1b2440;border-color:#2a3550;color:#e8ecf5;min-width:30px;padding:4px 9px;font-size:13px}
@@ -1001,8 +1027,10 @@
         selo.className = "asx-funil";
         s.prepend(selo);
       }
-      const [cls, texto] = info;
+      const [cls, sem] = info, texto = empresaSrv ? `${empresaSrv.rotulo} · ${sem}` : sem;
       if (selo.textContent !== texto) selo.textContent = texto;
+      const cor = empresaSrv?.cor || "";  // o navegador reescreve a cor em rgb(): compara pelo que foi posto
+      if (selo.dataset.cor !== cor) { selo.dataset.cor = cor; selo.style.borderLeft = cor ? `4px solid ${cor}` : ""; }
       if (!selo.classList.contains(cls)) selo.className = "asx-funil " + cls;
     }
   }

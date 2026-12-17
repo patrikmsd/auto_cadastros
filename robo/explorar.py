@@ -7,6 +7,7 @@ import argparse
 import json
 import mimetypes
 import re
+import time
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
@@ -126,7 +127,17 @@ def buscar_card(page, codigo):
                            else "o campo Buscar do funil não apareceu")
     campo.fill(codigo)
     esperar(page, lambda: campo.press("Enter"), maximo=8000)
-    return page.evaluate(JS_BUSCA, config.NOMES_ANALISTAS)
+    # Só vale o card cujo código (ou placa) é exatamente o pedido. Ler a tela logo depois do Enter, com o CRM
+    # ainda filtrando, pegava o funil inteiro e o primeiro card de qualquer um (16/12/2026: pedido JE8xVn8QEz,
+    # analisado o yDmVLBOz2R). Espera até 20 s o card certo aparecer; não apareceu = nenhum card, nunca outro.
+    alvo = re.sub(r"[\W_]", "", codigo).upper()
+    fim = time.time() + 20
+    while True:
+        achados = page.evaluate(JS_BUSCA, config.NOMES_ANALISTAS)
+        certos = [c for c in achados if c["codigo"] == codigo.strip() or (c["placa"] and re.sub(r"[\W_]", "", c["placa"]).upper() == alvo)]
+        if certos or time.time() > fim:
+            return certos
+        page.wait_for_timeout(500)
 
 
 JS_BUSCA = r"""(nomes) => {
@@ -242,16 +253,18 @@ def baixar_anexos_cotacao(ctx, rede, pasta_fotos, inicio, aba="Cotações"):
     return indice
 
 
-def ler_card(page, ctx, alvo, pasta, rede, busca=None, liberadas=False):
+def ler_card(page, ctx, alvo, pasta, rede, busca=None, liberadas=False, ignorar_tags=False):
     """Abre um card SEM analista (só leitura), salva abas e fotos em `pasta`.
     Antes de clicar recarrega o filtro da semana, ou refaz a busca pelo código se `busca` vier preenchida.
-    liberadas=True (só o assistente): abre também card com tag só de analistas de config.ANALISTAS_LIBERADAS."""
-    if alvo["analistas"] and not (liberadas and config.card_liberado(alvo["analistas"])):
+    liberadas=True (só o assistente): abre também card com tag só de analistas de config.ANALISTAS_LIBERADAS.
+    ignorar_tags=True (pedido manual de quem está em config.IGNORAM_TAGS): abre com qualquer tag."""
+    if alvo["analistas"] and not ignorar_tags and not (liberadas and config.card_liberado(alvo["analistas"])):
         raise ValueError(f"O card {identificador(alvo)} tem analista ({', '.join(alvo['analistas'])}): não será aberto.")
     pasta.mkdir(parents=True, exist_ok=True)
     rede.clear()
     if busca:
-        buscar_card(page, busca)
+        if not any(c["codigo"] == alvo.get("codigo") for c in buscar_card(page, busca)):
+            raise RuntimeError(f"o card {alvo.get('codigo')} não apareceu de novo na busca do funil")
     else:
         esperar(page, lambda: page.goto(config.url_filtro_semana(), wait_until="domcontentloaded"), maximo=10_000,
                 pronto=lambda: page.get_by_text(alvo["placa"]).count() > 0)

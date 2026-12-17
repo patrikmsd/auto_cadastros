@@ -7,11 +7,13 @@ Só usa a página quando acha as 3 colunas e Ouro − Prata e Prata − Bronze s
 import json
 import logging
 import re
+import threading
 
 from . import config
 
 PDFS = {"DENTRO": "VALLE TABELA PREÇO DENTRO*.pdf", "FORA": "VALLE TABELA PREÇO FORA*.pdf"}
 CACHE = config.PASTA_SAIDA / "tabelas_preco.json"
+_TRAVA = threading.RLock()  # vários cards ao mesmo tempo no assistente: um lê os PDFs, os outros esperam
 FAIXA = re.compile(r"(?:Até\s*R\$\s*([\d.\s]+)|R\$\s*([\d.\s]+?)\s*à\s*R\$\s*([\d\s]+?)\s*M\s*I\s*L)")
 
 
@@ -79,13 +81,14 @@ def ler_pdfs():
 
 def tabelas():
     """Preços guardados em tabelas_preco.json; se os PDFs mudaram desde a última leitura, lê os PDFs de novo."""
-    try:
-        guardado = json.loads(CACHE.read_text(encoding="utf-8"))
-        if isinstance(guardado, dict) and guardado.get("pdfs") == _assinatura():
-            return guardado["tabelas"]
-    except (OSError, ValueError):
-        pass
-    return ler_pdfs()  # sem cache, cache do formato antigo (lista) ou PDF trocado
+    with _TRAVA:
+        try:
+            guardado = json.loads(CACHE.read_text(encoding="utf-8"))
+            if isinstance(guardado, dict) and guardado.get("pdfs") == _assinatura():
+                return guardado["tabelas"]
+        except (OSError, ValueError):
+            pass
+        return ler_pdfs()  # sem cache, cache do formato antigo (lista) ou PDF trocado
 
 
 def preco(regional, valor, pagina=1):

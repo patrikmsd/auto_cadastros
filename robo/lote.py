@@ -279,6 +279,7 @@ def gravar_lista(saida, linhas, filtro):
 
 def main():
     ap = argparse.ArgumentParser(description="Confere vários cards do funil (só leitura, sem preencher nada).")
+    ap.add_argument("--empresa", metavar="SLUG", help="roda como esta empresa (padrao/empresas/SLUG/config.yaml); lido em robo/config.py")
     ap.add_argument("--inicio", type=_data, help="data de criação inicial (padrão: filtro_desde do .env, 01/01/2020)")
     ap.add_argument("--fim", type=_data, help="data de criação final (padrão: hoje)")
     ap.add_argument("--max", type=int, default=0, help="no máximo N cards conferidos (padrão: todos os livres)")

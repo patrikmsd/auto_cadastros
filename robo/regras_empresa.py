@@ -13,6 +13,7 @@ No modo auto nada aqui levanta exceção para fora: problema vira aviso no log e
 """
 import importlib.util
 import sys
+import threading
 import unicodedata
 
 from . import config
@@ -22,6 +23,7 @@ PASTA_EMPRESAS = config.RAIZ / "padrao" / "empresas"
 CARREGADOR = config.RAIZ / "padrao" / "carregador.py"
 
 _cache = {}  # (slug, assinatura dos arquivos) -> Regras
+_TRAVA = threading.RLock()  # vários cards ao mesmo tempo no assistente: monta uma vez
 
 
 def _log(mensagem):
@@ -127,22 +129,23 @@ def regras_da_empresa(avisar=_log):
     """
     if FONTE == "planilha":
         return None
-    try:
-        slug = slug_da_empresa()
-        chave = (slug, _assinatura(slug))
-        if chave not in _cache:
-            regras = _montar(slug, _carregador())
-            for a in regras.completude:
-                avisar(f"   [regras] FALTA DADO em {slug}: {a}")
-            avisar(f"   [regras] empresa {slug}: {regras.linhas} linhas vindas de padrao/empresas "
-                   f"({len(regras.texto)} caracteres no prompt)")
-            _cache.clear()  # CSV antigo não volta a ser usado: guarda só a carga de agora
-            _cache[chave] = regras
-        return _cache[chave]
-    except Exception as e:
-        recado = f"as regras de padrao/empresas não puderam ser usadas: {e}"
-        if FONTE == "padrao":
-            raise SystemExit(f"regras_fonte=padrao no .env e {recado}")
-        avisar(f"   [regras] {recado}")
-        avisar("   [regras] usando a planilha BASE REGRAS ROBO CADASTRO.xlsx")
-        return None
+    with _TRAVA:  # vários cards ao mesmo tempo no assistente: monta uma vez só
+        try:
+            slug = slug_da_empresa()
+            chave = (slug, _assinatura(slug))
+            if chave not in _cache:
+                regras = _montar(slug, _carregador())
+                for a in regras.completude:
+                    avisar(f"   [regras] FALTA DADO em {slug}: {a}")
+                avisar(f"   [regras] empresa {slug}: {regras.linhas} linhas vindas de padrao/empresas "
+                       f"({len(regras.texto)} caracteres no prompt)")
+                _cache.clear()  # CSV antigo não volta a ser usado: guarda só a carga de agora
+                _cache[chave] = regras
+            return _cache[chave]
+        except Exception as e:
+            recado = f"as regras de padrao/empresas não puderam ser usadas: {e}"
+            if FONTE == "padrao":
+                raise SystemExit(f"regras_fonte=padrao no .env e {recado}")
+            avisar(f"   [regras] {recado}")
+            avisar("   [regras] usando a planilha BASE REGRAS ROBO CADASTRO.xlsx")
+            return None

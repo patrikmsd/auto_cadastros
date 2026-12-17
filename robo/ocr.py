@@ -31,7 +31,16 @@ def ler_imagem(caminho):
     preto e o OCR só enxerga os rótulos, como no CRLV exportado do app da CDT."""
     img = cv2.imdecode(np.fromfile(str(caminho), dtype=np.uint8), cv2.IMREAD_UNCHANGED)
     if img is None:
-        return None
+        # JPEG que o OpenCV recusa e o PIL abre: o CRLV do BVT8A66 vem com o fim cortado (falta 1 byte) e o OpenCV
+        # devolvia nada; o OCR daquele documento não acontecia e ninguém ficava sabendo
+        try:
+            from PIL import Image, ImageFile
+
+            ImageFile.LOAD_TRUNCATED_IMAGES = True
+            with Image.open(str(caminho)) as foto:
+                img = cv2.cvtColor(np.array(foto.convert("RGBA")), cv2.COLOR_RGBA2BGRA)
+        except Exception:
+            return None
     if img.ndim == 2:
         return cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
     if img.shape[2] == 4:

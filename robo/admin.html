@@ -15,6 +15,9 @@ main{max-width:1100px;margin:0 auto;padding:24px 16px 48px}
 h1{font-size:21px;margin:0}.sub{color:var(--sub)}
 h2{font-size:15px;margin:0 0 12px;display:flex;gap:8px;align-items:center}
 .topo{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+/* empresa deste servidor: cada empresa tem o seu (ANCORE 8780, VALLE 8781); a cor vem do config.yaml dela */
+.empresa-selo{color:#fff;font-weight:700;letter-spacing:.06em;padding:4px 12px;border-radius:6px;font-size:15px;background:#888}
+body.com-empresa{border-top:6px solid var(--cor-empresa,#888)}
 .topo .sub{flex:1}
 .caixa{background:var(--card);border:1px solid var(--borda);border-radius:14px;padding:18px;margin-top:16px}
 .linha{display:flex;gap:10px;flex-wrap:wrap}
@@ -67,6 +70,7 @@ a{color:var(--acento)}
   <div id="painel" class="escondido">
     <div class="topo">
       <h1>Administração</h1>
+      <span class="empresa-selo" id="empresaSelo" title="empresa deste servidor"></span>
       <nav class="abas vistas" id="vistas">
         <button data-vista="principal" class="ativa">Principal</button>
         <button data-vista="analises">Análises</button>
@@ -205,6 +209,14 @@ const card = t => `<b class="mono">${esc(t.placa || t.codigo || t.pedido)}</b>${
 
 async function atualizar() {
   const {dados: s} = await api("/api/admin/situacao");
+  if (s.empresa) {  // cada servidor é de uma empresa: o nome e a cor dela ficam sempre à vista
+    $("empresaSelo").textContent = s.empresa.rotulo;
+    $("empresaSelo").style.background = s.empresa.cor;
+    $("empresaSelo").title = s.empresa.nome;
+    document.body.style.setProperty("--cor-empresa", s.empresa.cor);
+    document.body.classList.add("com-empresa");
+    document.title = `${s.empresa.rotulo} · assistente · administração`;
+  }
   const rod = s.rodando;
   $("numeros").innerHTML = [
     [rod ? esc(rod.placa || rod.pedido) : "nada", rod ? `analisando agora · ${esc(rod.etapa || "")}` : "analisando agora"],

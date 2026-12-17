@@ -68,6 +68,87 @@ em `robo/custo_ia.py` (marcado como não confirmado: conferir na fatura).
 
 ## Histórico de mudanças
 
+### 2026-12-16 · contorno de onde cada campo foi lido no documento (extensão 0.17.0) · **branch `regras-por-empresa`, fora de produção**
+
+- Pedido do Patrik: "contornar o campo de onde a informação foi retirada". A IA dá o valor mas não a posição (e o
+  modelo erra coordenada); o OCR local sabe onde está cada texto. `robo/contorno.py` procura o valor do campo nas
+  caixas do OCR (caixa sozinha ou até 3 vizinhas na mesma linha; valor de até 3 letras só com a caixa igual, senão o
+  "D" da categoria grudava em "HABILITAÇÃO"; foto de lado tenta girada). `assistente._contornar` põe em cada campo
+  vindo de documento a `caixa` (fração 0-1 da foto), com cache em `contornos.json` na pasta do card. Falha aqui nunca
+  derruba o card. Custo: zero de IA, ~6-14 s de OCR por card (uma foto por vez, trava do `motor_ocr`).
+- `/api/imagem/<card>?r=<foto>&c=<campo>` devolve a foto com o campo marcado (marca-texto amarelo + borda vermelha +
+  nome do campo). Extensão: campo com contorno tem o botão **"ver no doc"** (no lugar de "foto"), que abre a central de
+  fotos com o contorno e a faixa "contornado: onde o robô leu X".
+- Sem contorno ≠ IA errou: o OCR não leu aquele ponto (foto escura, chassi borrado, campo que no painel é texto
+  composto como "Carro ou utilitário pequeno"). Testado em 6 cards gravados: ~75-80% dos campos de documento
+  contornados; a CNH do UHA8I52 (escura, de lado) ficou sem nenhum.
+- **Bug achado no caminho** (`robo/ocr.py`): o CRLV do BVT8A66 é um JPEG com o fim cortado (falta 1 byte) e o OpenCV
+  devolvia nada: o OCR daquele documento nunca rodou, sem aviso. `ler_imagem` agora tenta o PIL (aceitando arquivo
+  cortado) quando o OpenCV falha. Não se sabe se o corte vem do CRM ou do download do robô.
+- Testado: `testar_feedback` 36/36; servidor local respondendo a foto contornada (CPF na CNH, chassi no CRLV cortado).
+  Não testado: o botão desenhado num Chrome real e um card novo do começo ao fim (os resultados testados receberam o
+  contorno depois de prontos).
+
+### 2026-12-16 · vários cards ao mesmo tempo (um por analista) e busca que pegava o card errado · **branch `regras-por-empresa`, fora de produção**
+
+- **Busca do card pegava outro card** (já existia; com vários navegadores ficou frequente): `buscar_card` lia a tela logo
+  depois do Enter, com o CRM ainda filtrando, e pegava o primeiro card do funil inteiro. No teste, pedido `JE8xVn8QEz`
+  analisou o `yDmVLBOz2R` e entregou como "pronto". Agora só vale card cujo **código ou placa é exatamente o pedido**,
+  esperando até 20 s; não apareceu = "nenhum card encontrado", nunca outro. Busca por nome/CPF deixa de achar.
+  Não dá para saber daqui se já aconteceu em produção (o índice local só tinha o do teste).
+- `robo/assistente.py`: no lugar do trabalhador único, cada analista tem a **faixa** dela (os cards dela em ordem, sem
+  esperar os de outra analista) e a análise automática é mais uma faixa, que só pega vaga quando nenhuma analista está
+  esperando. Máximo `servidor.simultaneos` do config.yaml (`simultaneos=` no `.env`; padrão 4), cada card com seu
+  navegador. Posição na fila e "agora: X" na extensão passam a ser da faixa de quem pediu.
+- **OCR um por vez** (decisão do Patrik: "deixa só 1 mesmo, ele lê em série"): `robo/motor_ocr.py`, um RapidOCR só,
+  carregado uma vez, com trava. Cada RapidOCR já usa todos os núcleos; vários juntos só brigariam.
+- `robo/por_card.py`: custo de IA (`custo_ia.DESTA_EXECUCAO`) e incertezas (`incertezas.ANOTADAS`) por card
+  (contextvars; as fotos em paralelo levam o card junto com `por_card.levar`). Fora do assistente, lista única como antes.
+  Andamento na tela (etapa, documentos, fotos) vai para o card certo. Travas na gravação de `custos_ia.csv`,
+  `incertezas.csv`, cache da FIPE, `tabelas_preco.json` e regras da empresa.
+- Login/abrir o CRM um card por vez (`sessao._ENTRANDO`); `esquecer_sessao(carregada_em=)` não apaga sessão que
+  outro card acabou de renovar.
+- Testado: sem CRM, 25/25 (faixas, limite de vagas, erro não trava a faixa, automático só com vaga livre, custo e
+  incertezas separados com 8 threads de foto, OCR nunca 2 ao mesmo tempo); no PowerCRM real (só leitura) 3 cards de
+  3 faixas juntos: card certo, incertezas e custo de cada um só dele (169-285 s cada, ~170-300 s os três).
+  `testar_feedback` 36/36, `teste_fonte_regras` 16/16, `teste_carregador` 17/17. Não testado no Ubuntu (memória com 4 navegadores).
+- **Imagem que a OpenAI não abre derrubava o card** (Valle, `B2N9qQQPDq`): o app de vistoria mandou o aviso "execução
+  não realizada" como PNG "CgBI" (formato só de iPhone) com nome `.jpg`, e a chamada dos documentos voltava 400
+  `image_parse_error`. `gpt._imagem_para_ia` decide pelo conteúdo do arquivo: JPEG vai como está, PNG ganha fundo
+  branco, outro formato vira JPEG, e o que não abre vai como imagem branca "IMAGEM ILEGIVEL" no mesmo lugar.
+- Card pulado (tag de outra analista) ou com erro: o servidor manda `motivo` e o painel mostra (extensão 0.16.1);
+  antes voltava para "ainda não foi analisado" e parecia que tinha travado.
+
+### 2026-12-16 · um servidor por empresa, empresa visível e trava de empresa trocada (extensão 0.16.0) · **branch `regras-por-empresa`, fora de produção**
+
+- `--empresa <slug>` (ou `ROBO_EMPRESA`) no assistente, demo e lote: lido em `robo/config.py` na importação. Nome
+  clicado no CRM, funil, tags, vistoria, analistas (nomes e liberadas), porta, rótulo/cor e `id_crm` vêm de
+  `padrao/empresas/<slug>/config.yaml` (seções novas `servidor:`, `visual:` e `crm.id_empresa`); regras só dos CSV
+  (`regras_fonte=padrao` forçado). Pasta de saída: ANCORE continua em `robo/saida`; outra empresa em
+  `robo/saida/empresas/<slug>/` (resultados, fila, chaves, observações, log, custos, incertezas, caches).
+  `empresa=` no `.env` que bata com um `config.yaml` também escolhe a empresa. Sem nada disso: igual a antes.
+- **Config do CRM da Valle lida no CRM (só leitura, login do robô)**: não é a da ANCORE. Empresa nº 967 (ANCORE 147,
+  `window.currentCompanyId`), funil "Vendas" `a2e8ee14-635a-4426-96bf-a111519fb98f`, tags 27232 (ANALISAR - CADASTRO COM
+  PENDENCIAS LEVES) e 26498 (ANALISAR - CONTRATO COMPLETO); a 27233 (REANALISE) ficou fora até confirmarem. Tags de
+  analista de lá: GEOVANNA ALVES e ESTER SENA. Com o funil da ANCORE o CRM da Valle redirecionava e nada era achado;
+  com os dados novos o filtro achou 39 cards.
+- API: `/api/quem`, `/api/resultado` e `/api/admin/situacao` devolvem `empresa` {slug, nome, rotulo, cor, id_crm}.
+  `/admin`: rótulo grande com a cor da empresa, borda no topo e título da aba.
+- Extensão 0.16.0: `empresa_main.js` (world MAIN) põe o `currentCompanyId` da aba em `<html data-asx-empresa>`; todo
+  pedido leva esse número e o `background.js` manda só para o servidor daquela empresa. Sem servidor dela, ou sem saber
+  a empresa com mais de um servidor configurado → recusa (409) com o motivo. Um servidor só, antigo (sem `empresa`):
+  funciona como antes. Opções: lista de servidores (um por empresa, cada um com a chave dele). Painel e selos do funil
+  com o rótulo e a cor da empresa. Testado no Node contra os dois servidores locais: 8/8 casos.
+- `servidor/instalar.sh ancore valle` cria `assistente-powercrm@<slug>` (modelo systemd, porta do config.yaml) e
+  desliga o `assistente-powercrm` antigo (mesma porta 8780); sem argumentos, instala como antes.
+- Testes: `testar_feedback` 36/36, `teste_fonte_regras` 16/16, `teste_carregador` 17/17, conferência 12/12.
+  Não testado: o painel desenhado num Chrome real e a instalação dos dois serviços no Ubuntu.
+- Pedido manual de quem está em `config.IGNORAM_TAGS` (`{"PATRIK"}`; por empresa: `analistas.ignoram_tags` no
+  config.yaml) abre qualquer card, com ou sem tag de analista (`explorar.ler_card(ignorar_tags=True)`). Vale pelo
+  NOME da chave no servidor (sem acento/maiúscula); a análise automática continua só com `ANALISTAS_LIBERADAS`.
+- Decidir antes do deploy: análise automática da Valle (padrão ligado no servidor novo; desligada neste PC em
+  `robo/saida/empresas/valle/assistente/auto.json`) e se a 27233 (REANALISE) entra nas tags da Valle.
+
 ### 2026-12-16 · Valle destravada: tabelas do CRM sem código, `escolha_tabela` opcional · **branch `regras-por-empresa`, fora de produção**
 
 - A análise responde três perguntas: aceito? (`aceitacao`) → regional? (`regional`) → tabela e % de cota?

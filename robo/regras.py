@@ -288,7 +288,7 @@ def verificar(card, pasta_fotos=None, ler_fotos=True):
 def _ler_documentos(pasta_fotos, fotos):
     """OCR local rápido: foto de documento com quase nenhum texto provavelmente não mostra o documento."""
     import cv2
-    from rapidocr_onnxruntime import RapidOCR
+    from .motor_ocr import RapidOCR
 
     from .ocr import ler_imagem
 
