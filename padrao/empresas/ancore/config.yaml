@@ -26,7 +26,7 @@ crm:
 analistas:
   nomes: [ESTER, ESTER DIAS, JEFFERSON, PAMMELA, MARIA CLARA, SILVIA, LUANA, CINTIA, THAYNA,
           HELOISE, BARBARA, CARINA, GEOVANNA, AMANDA, VITORIA, KEITY, NICOLAS, GUILHERME]
-  liberadas: [BARBARA, CINTIA]
+  liberadas: [BARBARA, CINTIA, SILVIA, AMANDA, VITORIA]
 
 regras:
   versao: "2026-05-22"               # data da tabela de aceitação em vigor
