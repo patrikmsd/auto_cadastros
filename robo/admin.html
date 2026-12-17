@@ -7,8 +7,7 @@
 <style>
 :root{--fundo:#f4f6fa;--card:#fff;--txt:#1b2333;--sub:#667085;--borda:#e3e7ef;--acento:#3157d5;--acentof:#e8eefc;
   --ok:#14804a;--okf:#e5f6ec;--alerta:#a15c00;--alertaf:#fff3dc;--erro:#c0262d;--errof:#fde8e8;--neutrof:#eef0f4;--log:#0f141b;--logtxt:#d6dde8}
-@media (prefers-color-scheme:dark){:root{--fundo:#11151c;--card:#1a2029;--txt:#e6e9ef;--sub:#98a2b3;--borda:#2a3240;--acento:#7d9bff;
-  --acentof:#1f2a44;--ok:#4cc38a;--okf:#15301f;--alerta:#f0b44c;--alertaf:#33280f;--erro:#f27a7f;--errof:#3a1a1c;--neutrof:#232a35;--log:#0b0f14}}
+/* tema claro sempre (pedido do Patrik, 17/12/2026): o tema escuro automático deixava as cores ruins */
 *{box-sizing:border-box}
 body{margin:0;background:var(--fundo);color:var(--txt);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:1100px;margin:0 auto;padding:24px 16px 48px}
@@ -319,7 +318,7 @@ function desenharAnalises() {
       <td>${esc((t.por || []).join(", "))}</td>
       <td><span class="pill ${cls}">${txt}</span>
         ${t.situacao ? ` <span class="pill ${RESULTADO[t.situacao] || "neutro"}">${esc(t.situacao.toLowerCase())}</span>` : ""}
-        ${t.sugeridos ? `<div class="campos">${esc(t.sugeridos)} sugestão(ões)</div>` : ""}
+        ${t.sugeridos ? `<div class="campos">${esc(t.sugeridos)} ${Number(t.sugeridos) === 1 ? "sugestão" : "sugestões"}</div>` : ""}
         ${t.estado === "rodando" && t.etapa ? `<div class="campos">${esc(t.etapa)}</div>` : ""}
         ${t.erro ? `<div class="campos">${esc(t.erro)}</div>` : ""}</td>
       <td class="mono">${t.estado === "pronto" || t.estado === "erro" ? mmss(dur(t)) : ""}</td>

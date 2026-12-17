@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assistente · revisão</title>
+<style>
+/* tema claro sempre. Cores neutras; cor forte só no que pede ação (status e botões). */
+:root{--fundo:#f5f6f8;--card:#fff;--txt:#1f2937;--sub:#6b7280;--fraco:#9ca3af;--borda:#e5e7eb;--borda2:#eef0f3;
+  --acento:#2563eb;--acentof:#eff4ff;
+  --ok:#15803d;--okf:#effaf3;--okb:#bbe5c8;--alerta:#b45309;--alertaf:#fff8eb;--alertab:#f6d9a8;
+  --erro:#b91c1c;--errof:#fef2f2;--errob:#f5c2c2;--sug:#4338ca;--sugf:#eef0ff;--sugb:#c9cdfa;--neutrof:#f1f3f5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fundo);color:var(--txt);font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+body.com-empresa{border-top:4px solid var(--cor-empresa,#888)}
+main{max-width:1320px;margin:0 auto;padding:16px 16px 60px}
+h1{font-size:17px;margin:0;font-weight:700}h2{font-size:13px;margin:0 0 8px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.04em}
+.topo{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.topo .sub{flex:1}.sub{color:var(--sub)}
+.empresa-selo{color:#fff;font-weight:700;letter-spacing:.06em;padding:3px 10px;border-radius:5px;font-size:12px;background:#888}
+.caixa{background:var(--card);border:1px solid var(--borda);border-radius:10px;padding:12px 14px;margin-top:12px}
+input,select{font:inherit;padding:6px 10px;border:1px solid var(--borda);border-radius:7px;background:#fff;color:var(--txt)}
+input:focus{outline:2px solid var(--acentof);border-color:var(--acento)}
+button{font:inherit;font-weight:600;border:1px solid transparent;border-radius:7px;padding:6px 12px;background:var(--acento);color:#fff;cursor:pointer}
+button.leve{background:#fff;border-color:var(--borda);color:var(--txt);padding:4px 10px;font-size:12px}
+button.leve:hover{border-color:#cfd4dc;background:var(--neutrof)}
+button:disabled{opacity:.5;cursor:default}
+a{color:var(--acento);text-decoration:none}a:hover{text-decoration:underline}
+.abas{display:flex;gap:2px;margin-top:12px;border-bottom:1px solid var(--borda)}
+.abas a{padding:7px 14px;color:var(--sub);font-weight:600;border-bottom:2px solid transparent;margin-bottom:-1px}
+.abas a:hover{color:var(--txt);text-decoration:none}.abas a.ativa{color:var(--acento);border-bottom-color:var(--acento)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--borda2);vertical-align:middle}
+th{font-size:11px;color:var(--fraco);font-weight:600;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+tr.clica{cursor:pointer}tr.clica:hover td{background:#fafbfc}
+.mono{font-family:ui-monospace,Consolas,monospace}.nw{white-space:nowrap}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap;border:1px solid transparent}
+.p-ok{background:var(--okf);color:var(--ok);border-color:var(--okb)}.p-conferir{background:var(--alertaf);color:var(--alerta);border-color:var(--alertab)}
+.p-diverge{background:var(--errof);color:var(--erro);border-color:var(--errob)}.p-sugerido{background:var(--sugf);color:var(--sug);border-color:var(--sugb)}
+.p-neutro{background:var(--neutrof);color:var(--sub);border-color:var(--borda)}
+.vazio{color:var(--sub);text-align:center;padding:22px}
+.barra{height:5px;border-radius:9px;background:var(--neutrof);overflow:hidden;min-width:80px}.barra i{display:block;height:100%;background:var(--ok)}
+.filtros{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.filtros input{flex:1;min-width:200px}
+.seg{display:inline-flex;border:1px solid var(--borda);border-radius:7px;overflow:hidden}
+.seg button{background:#fff;color:var(--sub);border:0;border-radius:0;padding:5px 12px;font-size:12px}
+.seg button+button{border-left:1px solid var(--borda)}.seg button.on{background:var(--acentof);color:var(--acento)}
+/* resumo de uma linha; o resto aparece ao passar o mouse (data-dica) */
+.corta{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+[data-dica]{cursor:help}
+#dica{position:fixed;z-index:20;max-width:420px;background:#111827;color:#f9fafb;font-size:12px;line-height:1.5;padding:8px 10px;border-radius:7px;
+  box-shadow:0 8px 24px rgba(0,0,0,.18);pointer-events:none;white-space:pre-line}
+#dica[hidden]{display:none}
+/* linhas de campo */
+.campos td{padding:8px}
+.campos td.c-rot{width:170px}.c-rot b{display:block;font-weight:600}.c-rot small{color:var(--fraco)}
+.c-val{max-width:220px}.c-val .v{font-weight:600}.c-val .v.vazio-card{color:var(--fraco);font-weight:400;font-style:italic}
+.c-doc{width:200px}
+.thumb{display:block;width:184px;height:84px;object-fit:cover;object-position:center;border-radius:6px;border:1px solid var(--borda);cursor:zoom-in;background:var(--neutrof)}
+.thumb:hover{border-color:var(--acento);box-shadow:0 0 0 2px var(--acentof)}
+.sem-doc{font-size:11.5px;color:var(--fraco)}
+.c-rob .linha-st{display:flex;gap:6px;align-items:center;margin-top:3px}
+.c-rob .info{color:var(--fraco);font-size:12px}
+.c-rev{width:250px}
+.bts{display:flex;gap:4px;white-space:nowrap}
+.bts button{background:#fff;border-color:var(--borda);color:var(--txt);padding:4px 9px;font-size:12px}
+.bts .b-certo:hover{background:var(--okf);color:var(--ok);border-color:var(--okb)}
+.bts .b-corr:hover{background:var(--alertaf);color:var(--alerta);border-color:var(--alertab)}
+.bts .b-pend:hover{background:var(--errof);color:var(--erro);border-color:var(--errob)}
+.editar{display:flex;gap:4px}.editar input{flex:1;min-width:0;padding:4px 8px}.editar button{padding:4px 10px}
+.marca{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600}
+.marca .pill{font-size:11.5px}.marca a{font-weight:400;font-size:11.5px;color:var(--fraco)}.marca a:hover{color:var(--erro)}
+tr.feito td{background:#fcfcfd}tr.feito .c-val,tr.feito .c-rob,tr.feito .c-rot{opacity:.7}
+.grupo td{background:var(--neutrof);font-weight:700;font-size:11px;color:var(--sub);padding:5px 8px;text-transform:uppercase;letter-spacing:.04em}
+.layout{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:1500px){main{max-width:1560px}.layout{grid-template-columns:minmax(0,1fr) 300px;align-items:start}.lado{position:sticky;top:12px}}
+.lista-curta{list-style:none;margin:0;padding:0}
+.lista-curta li{display:flex;gap:6px;align-items:center;padding:5px 0;border-bottom:1px solid var(--borda2);min-width:0}
+.lista-curta li:last-child{border-bottom:0}.lista-curta .corta{flex:1;min-width:0}
+.ponto{width:7px;height:7px;border-radius:50%;flex-shrink:0;background:var(--fraco)}
+.ponto.ok{background:var(--ok)}.ponto.alerta{background:#d97706}.ponto.erro{background:var(--erro)}
+.numeros{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.num{border:1px solid var(--borda);border-radius:8px;padding:10px}.num b{display:block;font-size:20px}.num span{color:var(--sub);font-size:11.5px}
+.acerto{font-weight:700}.acerto.bom{color:var(--ok)}.acerto.medio{color:var(--alerta)}.acerto.ruim{color:var(--erro)}
+.cabeca-card{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.cabeca-card .placa{font-size:18px;font-weight:800;letter-spacing:.04em}
+.cabeca-card .prog{flex:1;min-width:180px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:8px 14px;border-radius:8px;z-index:30;font-size:12.5px}
+#toast.erro{background:var(--erro)}#toast[hidden]{display:none}
+#entrar{max-width:420px;margin:12vh auto 0}
+kbd{font:11px ui-monospace,Consolas,monospace;border:1px solid #4b5563;border-radius:4px;padding:0 4px}
+
+/* ---------- visualizador de imagens ---------- */
+#visor{position:fixed;inset:0;z-index:15;background:#0b0f17;display:grid;grid-template-rows:auto 1fr auto auto;color:#e5e7eb}
+#visor[hidden]{display:none}
+.v-topo{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #1f2937;font-size:12.5px}
+.v-topo b{color:#fff}.v-topo .sp{flex:1}
+.v-topo label{display:flex;gap:5px;align-items:center;cursor:pointer;color:#cbd5e1}
+.v-btn{background:#1f2937;color:#e5e7eb;border:1px solid #374151;border-radius:7px;padding:5px 10px;font-size:12.5px;cursor:pointer;min-width:32px}
+.v-btn:hover{background:#273244}
+.v-palco{position:relative;overflow:hidden;cursor:grab;user-select:none}
+.v-palco.arrastando{cursor:grabbing}
+.v-palco img{position:absolute;left:50%;top:50%;transform-origin:center;max-width:none;will-change:transform}
+.v-carrega{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#9ca3af;pointer-events:none}.v-carrega[hidden]{display:none}
+.v-ctrl{display:flex;justify-content:center;gap:6px;align-items:center;padding:8px;border-top:1px solid #1f2937}
+.v-ctrl .z{min-width:52px;text-align:center;font:12px ui-monospace,Consolas,monospace;color:#cbd5e1}
+.v-ctrl .sep{width:1px;height:20px;background:#374151;margin:0 4px}
+.v-faixa{display:flex;gap:6px;overflow-x:auto;padding:8px 12px;background:#070a10}
+.v-faixa button{flex-shrink:0;width:92px;padding:0;border:2px solid transparent;border-radius:6px;background:#111827;cursor:pointer;overflow:hidden;position:relative}
+.v-faixa button.on{border-color:#60a5fa}
+.v-faixa img{display:block;width:100%;height:58px;object-fit:cover}
+.v-faixa span{display:block;font-size:10px;color:#cbd5e1;padding:2px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.v-ajuda{color:#6b7280;font-size:11.5px}
+/* fase 2: CRM com o login da analista */
+.crm{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);white-space:nowrap}
+.crm .pill{font-size:11px}
+button.gravar{padding:4px 12px;font-size:12px}
+button.gravar.travado{background:#e5e7eb;color:#6b7280;cursor:help}
+.janela-fundo{position:fixed;inset:0;background:rgba(17,24,39,.45);display:flex;align-items:flex-start;justify-content:center;z-index:60;padding:8vh 16px;overflow:auto}
+.janela-fundo[hidden]{display:none}
+.janela{background:#fff;border-radius:12px;box-shadow:0 20px 50px rgba(0,0,0,.25);width:min(720px,100%);padding:18px 20px}
+.janela h2{margin:0 0 4px;font-size:16px}.janela .sub{margin:0 0 12px}
+.janela form{display:grid;gap:8px}.janela label{font-size:12px;font-weight:600;color:var(--sub)}
+.janela .acoes{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;align-items:center}
+.janela table{width:100%}.janela td,.janela th{padding:5px 6px;font-size:12.5px;vertical-align:top}
+.janela .erro-msg{color:var(--erro);font-size:12.5px;min-height:1em}
+.res-ok{color:var(--ok);font-weight:700}.res-falhou{color:var(--erro);font-weight:700}
+.trava-aviso{background:var(--alertaf);border:1px solid var(--alertab);color:var(--alerta);border-radius:8px;padding:8px 10px;font-size:12.5px;margin-bottom:10px}
+</style>
+</head>
+<body>
+<main>
+  <div id="entrar" class="caixa" hidden>
+    <h1 style="margin-bottom:6px">Mesa de revisão</h1>
+    <p class="sub">Cole a sua chave de analista (a mesma da extensão do Chrome).</p>
+    <form id="f-entrar" style="display:flex;gap:8px"><input id="chave" placeholder="chave" autocomplete="off" style="flex:1"><button>Entrar</button></form>
+    <p id="entrar-erro" style="color:var(--erro)"></p>
+  </div>
+  <div id="app" hidden>
+    <div class="topo">
+      <span class="empresa-selo" id="selo">…</span>
+      <h1>Mesa de revisão</h1>
+      <span class="sub" id="quem"></span>
+      <span class="crm" id="crm"></span>
+      <button class="leve" id="sair">trocar chave</button>
+    </div>
+    <nav class="abas">
+      <a href="#cards" data-v="cards">Cards</a>
+      <a href="#pendencias" data-v="pendencias">Pendências</a>
+      <a href="#acuracia" data-v="acuracia">Acurácia do robô</a>
+    </nav>
+    <div id="vista"></div>
+  </div>
+</main>
+
+<div id="visor" hidden>
+  <div class="v-topo">
+    <b id="v-titulo"></b><span id="v-sub" class="sub"></span><span class="sp"></span>
+    <label id="v-contorno-l"><input type="checkbox" id="v-contorno" checked> mostrar contorno</label>
+    <button class="v-btn" data-v="fechar" title="fechar (Esc)">✕</button>
+  </div>
+  <div class="v-palco" id="v-palco"><img id="v-img" alt="" draggable="false"><div class="v-carrega" id="v-carrega">carregando…</div></div>
+  <div class="v-ctrl">
+    <button class="v-btn" data-v="ant" title="anterior (←)">‹</button><span id="v-pos" class="v-ajuda"></span><button class="v-btn" data-v="prox" title="próxima (→)">›</button>
+    <i class="sep"></i>
+    <button class="v-btn" data-v="menos" title="diminuir (−)">−</button><span class="z" id="v-z">100%</span><button class="v-btn" data-v="mais" title="aumentar (+)">+</button>
+    <button class="v-btn" data-v="ajustar" title="ajustar à tela (0)">ajustar</button><button class="v-btn" data-v="real" title="tamanho real (1)">1:1</button>
+    <i class="sep"></i>
+    <button class="v-btn" data-v="esq" title="girar para a esquerda (Shift+R)">⟲</button><button class="v-btn" data-v="dir" title="girar para a direita (R)">⟳</button>
+    <i class="sep"></i>
+    <span class="v-ajuda">roda do mouse: zoom no ponto · arrastar: mover · duplo clique: aproximar</span>
+  </div>
+  <div class="v-faixa" id="v-faixa"></div>
+</div>
+<div class="janela-fundo" id="j-login" hidden><div class="janela">
+  <h2>Entrar no PowerCRM</h2>
+  <p class="sub">Com o <b>seu</b> e-mail e a <b>sua</b> senha do PowerCRM. É com eles que os campos aprovados são gravados no card,
+    e no histórico do CRM aparece o seu nome. A senha serve só para entrar: o servidor guarda apenas a sessão.</p>
+  <div id="login-motivo" class="trava-aviso" hidden></div>
+  <form id="f-crm" autocomplete="on">
+    <label for="crm-email">E-mail do PowerCRM</label><input id="crm-email" type="email" autocomplete="username" required>
+    <label for="crm-senha">Senha do PowerCRM</label><input id="crm-senha" type="password" autocomplete="current-password" required>
+    <div class="erro-msg" id="crm-erro"></div>
+    <div class="acoes"><span class="sub" id="crm-entrando" hidden>entrando no PowerCRM… (até 1 minuto)</span>
+      <button type="button" class="leve" data-fechar>cancelar</button><button id="crm-entrar">Entrar</button></div>
+  </form>
+</div></div>
+<div class="janela-fundo" id="j-gravar" hidden><div class="janela" id="gravar-corpo"></div></div>
+<div id="dica" hidden></div>
+<div id="toast" hidden></div>
+
+<script>
+"use strict";
+// Cada marca vai para o banco do servidor (tabela revisoes) com o nome da chave.
+// Fase 2: "Gravar no CRM" manda os campos aprovados (✓ e ✎) para o card, com o login da própria analista no PowerCRM.
+// TRAVA: sem entrar com e-mail e senha do CRM não há gravação (o botão abre o login e o servidor recusa).
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+let chave = localStorage.getItem("asx-chave") || "", eu = "", empresa = null, cardAtual = null, filtro = "revisar", busca = "", editando = null;
+
+async function api(caminho, corpo) {
+  const r = await fetch(caminho, {method: corpo ? "POST" : "GET", cache: "no-store",
+    headers: {"X-Assistente": "1", "X-Chave": chave, ...(corpo ? {"Content-Type": "application/json"} : {})},
+    body: corpo ? JSON.stringify(corpo) : undefined});
+  const tipo = r.headers.get("Content-Type") || "";
+  const dados = tipo.includes("json") ? await r.json() : await r.blob();
+  if (r.status === 403 && (dados?.proibido || !tipo.includes("json"))) { mostrarEntrar("Chave inválida ou ausente."); throw new Error("proibido"); }
+  if (!r.ok) throw Object.assign(new Error(dados?.erro || `erro ${r.status}`), {dados});
+  return dados;
+}
+
+let tempoToast;
+function toast(t, erro = false) {
+  const el = $("#toast"); el.textContent = t; el.className = erro ? "erro" : ""; el.hidden = false;
+  clearTimeout(tempoToast); tempoToast = setTimeout(() => { el.hidden = true; }, 3500);
+}
+
+// ---------- dica ao passar o mouse: qualquer elemento com data-dica ----------
+const dica = $("#dica");
+document.addEventListener("mouseover", ev => {
+  const el = ev.target.closest?.("[data-dica]");
+  if (!el || !el.dataset.dica) { dica.hidden = true; return; }
+  dica.textContent = el.dataset.dica; dica.hidden = false;
+  const r = el.getBoundingClientRect(), d = dica.getBoundingClientRect();
+  let x = Math.min(r.left, innerWidth - d.width - 10), y = r.bottom + 6;
+  if (y + d.height > innerHeight - 8) y = r.top - d.height - 6;
+  dica.style.left = `${Math.max(8, x)}px`; dica.style.top = `${Math.max(8, y)}px`;
+});
+document.addEventListener("scroll", () => { dica.hidden = true; }, true);
+// texto curto na tela, completo no mouse
+const resumo = (texto, max = 90) => {
+  const t = String(texto ?? "");
+  return t.length > max ? `<span class="corta" data-dica="${esc(t)}">${esc(t.slice(0, max).trimEnd())}…</span>` : `<span class="corta">${esc(t)}</span>`;
+};
+
+function mostrarEntrar(msg = "") { $("#app").hidden = true; $("#entrar").hidden = false; $("#entrar-erro").textContent = msg; }
+
+async function entrar() {
+  try {
+    const q = await api("/api/quem");
+    eu = q.analista; empresa = q.empresa;
+    $("#entrar").hidden = true; $("#app").hidden = false;
+    $("#quem").textContent = `revisando como ${eu}`;
+    if (empresa) {
+      $("#selo").textContent = empresa.rotulo; $("#selo").style.background = empresa.cor;
+      document.body.classList.add("com-empresa"); document.body.style.setProperty("--cor-empresa", empresa.cor);
+      document.title = `${empresa.rotulo} · revisão`;
+    } else $("#selo").hidden = true;
+    await atualizarCrm();
+    rota();
+  } catch (e) { if (e.message !== "proibido") mostrarEntrar(e.message); }
+}
+
+// ---------------- fase 2: login da analista no CRM e gravação ----------------
+let crm = {conectada: false};
+async function atualizarCrm() {
+  try { crm = await api("/api/revisao/crm"); } catch { crm = {conectada: false}; }
+  $("#crm").innerHTML = crm.conectada
+    ? `<span class="pill p-ok" data-dica="${esc(`conectada ao PowerCRM desde ${crm.desde}\nos campos aprovados são gravados com este login`)}">CRM: ${esc(crm.email)}</span><button class="leve" id="crm-sair">sair do CRM</button>`
+    : `<span class="pill p-neutro" data-dica="sem login do PowerCRM: a gravação no CRM fica travada">CRM: não conectado</span><button class="leve" id="crm-abrir">entrar no CRM</button>`;
+  $("#crm-sair")?.addEventListener("click", async () => { await api("/api/revisao/crm/sair", {}); await atualizarCrm(); if (cardAtual && location.hash.startsWith("#card/")) desenharCard(); toast("Você saiu do PowerCRM. A gravação ficou travada."); });
+  $("#crm-abrir")?.addEventListener("click", () => abrirLogin());
+}
+let depoisDoLogin = null;
+function abrirLogin(motivo = "", depois = null) {
+  depoisDoLogin = depois;
+  $("#login-motivo").hidden = !motivo; $("#login-motivo").textContent = motivo;
+  $("#crm-erro").textContent = ""; $("#crm-senha").value = ""; $("#j-login").hidden = false;
+  ($("#crm-email").value ? $("#crm-senha") : $("#crm-email")).focus();
+}
+document.querySelectorAll("[data-fechar]").forEach(b => b.onclick = () => { b.closest(".janela-fundo").hidden = true; });
+$("#f-crm").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const email = $("#crm-email").value.trim(), senha = $("#crm-senha").value;
+  if (!email || !senha) { $("#crm-erro").textContent = "Escreva o e-mail e a senha do PowerCRM."; return; }
+  $("#crm-entrar").disabled = true; $("#crm-entrando").hidden = false; $("#crm-erro").textContent = "";
+  try {
+    await api("/api/revisao/crm/entrar", {email, senha});
+    $("#crm-senha").value = ""; $("#j-login").hidden = true;
+    await atualizarCrm(); toast("Conectada ao PowerCRM.");
+    if (cardAtual && location.hash.startsWith("#card/")) desenharCard();
+    const f = depoisDoLogin; depoisDoLogin = null; if (f) f();
+  } catch (e) { $("#crm-senha").value = ""; $("#crm-erro").textContent = e.message; }
+  finally { $("#crm-entrar").disabled = false; $("#crm-entrando").hidden = true; }
+});
+
+function botaoGravar() {
+  if (!crm.conectada) return `<button class="gravar travado" id="gravar" data-dica="Travado: entre com o seu e-mail e a sua senha do PowerCRM para gravar">🔒 Gravar no CRM</button>`;
+  return `<button class="gravar" id="gravar" data-dica="${esc(`grava no card os campos marcados ✓ certo e ✎ corrigido, com o login ${crm.email}`)}">⬆ Gravar no CRM</button>`;
+}
+async function abrirGravar() {
+  if (!crm.conectada) return abrirLogin("A gravação no CRM está travada até você entrar com o seu e-mail e a sua senha do PowerCRM.", abrirGravar);
+  const j = $("#gravar-corpo"); $("#j-gravar").hidden = false;
+  j.innerHTML = `<h2>Gravar no CRM</h2><p class="sub">carregando o que vai ser gravado…</p>`;
+  let g;
+  try { g = await api(`/api/revisao/gravacao/${encodeURIComponent(cardAtual.codigo)}`); }
+  catch (e) { j.innerHTML = `<h2>Gravar no CRM</h2><p class="erro-msg">${esc(e.message)}</p><div class="acoes"><button class="leve" data-fechar>fechar</button></div>`; ligarFechar(j); return; }
+  if (g.andamento?.estado === "rodando") return acompanhar();
+  const ultimo = g.andamento && g.andamento.estado !== "rodando" ? resultadoHtml(g.andamento) : "";
+  j.innerHTML = `<h2>Gravar no CRM · ${esc(cardAtual.placa || cardAtual.codigo)}</h2>
+    <p class="sub">Com o login <b>${esc(crm.email)}</b>. Vão só os campos que você aprovou; o robô relê o card depois de salvar e mostra o que ficou.</p>
+    ${g.liberado ? "" : `<div class="trava-aviso">Por enquanto a gravação no CRM só está liberada no card de teste. Este card fica só na revisão.</div>`}
+    ${g.plano.length ? `<table><thead><tr><th>Campo</th><th>No card hoje</th><th>Vai gravar</th><th>Por quê</th></tr></thead><tbody>
+      ${g.plano.map(i => `<tr><td><b>${esc(i.rotulo)}</b><br><small class="sub">${esc(i.aba)}</small></td><td>${i.de ? resumo(i.de, 30) : `<span class="sub">vazio</span>`}</td>
+        <td class="mono"><b>${resumo(i.para, 34)}</b></td><td class="sub">${esc(i.origem)}</td></tr>`).join("")}</tbody></table>`
+      : `<p class="sub">Nenhum campo para gravar: marque ✓ certo nas sugestões do robô ou ✎ corrija os campos.</p>`}
+    ${g.pulados.length ? `<p class="sub" style="margin:10px 0 4px"><b>Ficam de fora (${g.pulados.length}):</b></p><ul class="lista-curta">${g.pulados.map(p => itemLado("", p.rotulo, p.motivo)).join("")}</ul>` : ""}
+    ${ultimo ? `<p class="sub" style="margin:12px 0 4px"><b>Última gravação deste card:</b></p>${ultimo}` : ""}
+    <p class="erro-msg" id="gravar-erro"></p>
+    <div class="acoes"><button class="leve" data-fechar>cancelar</button>
+      ${g.plano.length && g.liberado ? `<button id="gravar-ok">Gravar ${g.plano.length === 1 ? "1 campo" : `${g.plano.length} campos`} no CRM</button>` : ""}</div>`;
+  ligarFechar(j);
+  $("#gravar-ok")?.addEventListener("click", async () => {
+    $("#gravar-ok").disabled = true;
+    try { await api("/api/revisao/gravar", {codigo: cardAtual.codigo}); acompanhar(); }
+    catch (e) {
+      if (e.dados?.precisa_login) { $("#j-gravar").hidden = true; await atualizarCrm(); return abrirLogin(e.message, abrirGravar); }
+      $("#gravar-erro").textContent = e.message; $("#gravar-ok").disabled = false;
+    }
+  });
+}
+function ligarFechar(raiz) { raiz.querySelectorAll("[data-fechar]").forEach(b => b.onclick = () => { b.closest(".janela-fundo").hidden = true; }); }
+function resultadoHtml(a) {
+  if (a.estado === "erro") return `<div class="trava-aviso" style="background:var(--errof);border-color:var(--errob);color:var(--erro)">Não gravou: ${esc(a.erro)}</div>`;
+  const ok = a.itens.filter(i => i.resultado === "gravado").length;
+  return `<p><b class="${ok === a.itens.length ? "res-ok" : "res-falhou"}">${ok} de ${a.itens.length} gravados e conferidos no card</b> <span class="sub">· ${esc(a.por)} · ${quando(a.fim)}</span></p>
+    <table><thead><tr><th>Campo</th><th>Pedido</th><th>Ficou no card</th><th></th></tr></thead><tbody>
+    ${a.itens.map(i => `<tr><td><b>${esc(i.rotulo)}</b></td><td class="mono">${resumo(i.para, 28)}</td><td class="mono">${resumo(i.depois || "", 28)}</td>
+      <td>${i.resultado === "gravado" ? `<span class="res-ok">✓ gravado</span>` : `<span class="res-falhou" data-dica="${esc(i.detalhe || "")}">✕ não gravou ⓘ</span>`}</td></tr>`).join("")}</tbody></table>`;
+}
+async function acompanhar() {
+  const j = $("#gravar-corpo"); $("#j-gravar").hidden = false;
+  const codigo = cardAtual.codigo;
+  while (true) {
+    let g;
+    try { g = await api(`/api/revisao/gravacao/${encodeURIComponent(codigo)}`); } catch (e) { j.innerHTML = `<p class="erro-msg">${esc(e.message)}</p>`; return; }
+    const a = g.andamento || {};
+    if (a.estado !== "rodando") {
+      j.innerHTML = `<h2>Gravar no CRM · resultado</h2>${resultadoHtml(a)}<div class="acoes"><button data-fechar>fechar</button></div>`;
+      ligarFechar(j);
+      if (a.estado === "erro" && /sess[aã]o do PowerCRM venceu/.test(a.erro || "")) await atualizarCrm();
+      return;
+    }
+    j.innerHTML = `<h2>Gravando no CRM…</h2><p class="sub">${esc(a.etapa || "")} · ${Math.round(Date.now() / 1000 - a.inicio)} s</p>
+      <p class="sub">Pode levar 1 a 2 minutos. Não precisa ficar nesta tela: o resultado fica guardado.</p>
+      <div class="acoes"><button class="leve" data-fechar>fechar</button></div>`;
+    ligarFechar(j);
+    await new Promise(r => setTimeout(r, 2000));
+    if ($("#j-gravar").hidden) return;
+  }
+}
+$("#f-entrar").addEventListener("submit", ev => { ev.preventDefault(); chave = $("#chave").value.trim(); localStorage.setItem("asx-chave", chave); entrar(); });
+$("#sair").onclick = () => { localStorage.removeItem("asx-chave"); chave = ""; mostrarEntrar(); };
+
+// imagens: a API exige o cabeçalho do assistente, então cada <img data-src> é baixada por fetch quando aparece na tela
+const blobs = new Map();
+async function urlDe(caminho) {
+  if (!blobs.has(caminho)) blobs.set(caminho, api(caminho).then(b => URL.createObjectURL(b)));
+  try { return await blobs.get(caminho); } catch (e) { blobs.delete(caminho); throw e; }
+}
+const observador = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { observador.unobserve(e.target); carregarImg(e.target); } }), {rootMargin: "300px"});
+async function carregarImg(img) {
+  try { img.src = await urlDe(img.dataset.src); }
+  catch { img.replaceWith(Object.assign(document.createElement("div"), {className: "sem-doc", textContent: "imagem indisponível"})); }
+}
+function ligarImgs(raiz = document) { raiz.querySelectorAll("img[data-src]:not([src])").forEach(i => observador.observe(i)); }
+
+function rota() {
+  const [v, arg] = (location.hash.slice(1) || "cards").split("/");
+  document.querySelectorAll(".abas a").forEach(a => a.classList.toggle("ativa", a.dataset.v === v || (v === "card" && a.dataset.v === "cards")));
+  editando = null; fecharVisor();
+  ({cards: verCards, card: () => verCard(decodeURIComponent(arg || "")), pendencias: verPendencias, acuracia: verAcuracia}[v] || verCards)();
+}
+window.addEventListener("hashchange", rota);
+
+const SIT = {OK: "p-ok", ALERTA: "p-conferir", VERIFICAR: "p-conferir", NAO_VERIFICAVEL: "p-neutro", DIVERGENTE: "p-diverge"};
+const SIT_TXT = {OK: "ok", ALERTA: "alerta", VERIFICAR: "verificar", NAO_VERIFICAVEL: "não verificável", DIVERGENTE: "divergente"};
+const pillSit = s => `<span class="pill ${SIT[s] || "p-neutro"}">${esc(SIT_TXT[s] || s || "-")}</span>`;
+const quando = t => t ? new Date(t * 1000).toLocaleString("pt-BR", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}) : "";
+
+// ---------------- lista de cards ----------------
+let listaCards = [];
+async function verCards() {
+  $("#vista").innerHTML = `<div class="caixa"><div class="vazio">carregando…</div></div>`;
+  try { listaCards = (await api("/api/revisao/cards")).cards; } catch (e) { $("#vista").innerHTML = `<div class="caixa vazio">${esc(e.message)}</div>`; return; }
+  desenharCards();
+}
+function desenharCards() {
+  const n = {revisar: listaCards.filter(c => !c.completo).length, feitos: listaCards.filter(c => c.completo).length, todos: listaCards.length};
+  const t = busca.toLowerCase();
+  const lista = listaCards.filter(c => (filtro === "todos" || (filtro === "feitos") === c.completo) &&
+    (!t || [c.placa, c.codigo, c.veiculo].some(x => String(x || "").toLowerCase().includes(t))));
+  $("#vista").innerHTML = `<div class="caixa">
+    <div class="filtros">
+      <span class="seg">${[["revisar", "A revisar"], ["feitos", "Revisados"], ["todos", "Todos"]].map(([k, r]) =>
+        `<button data-f="${k}" class="${filtro === k ? "on" : ""}">${r} · ${n[k]}</button>`).join("")}</span>
+      <input id="busca" placeholder="Buscar placa, código ou veículo" value="${esc(busca)}">
+    </div>
+    ${lista.length ? `<table><thead><tr><th>Placa</th><th>Veículo</th><th>Situação</th><th>Analisado</th><th style="width:140px">Revisão</th><th>Corrigidos</th><th>Pendências</th><th>Quem revisou</th></tr></thead><tbody>
+      ${lista.map(c => `<tr class="clica" data-c="${esc(c.codigo)}"><td class="mono nw"><b>${esc(c.placa || c.codigo)}</b></td><td style="max-width:340px">${resumo(c.veiculo, 48)}</td>
+        <td>${pillSit(c.situacao)}</td><td class="nw sub">${quando(c.fim)}</td>
+        <td><div class="barra"><i style="width:${c.campos ? Math.min(100, 100 * c.revisados / c.campos) : 0}%"></i></div><small class="sub">${c.revisados} de ${c.campos}</small></td>
+        <td>${c.corrigidos || ""}</td><td>${c.pendencias ? `<span class="pill p-diverge">${c.pendencias}</span>` : ""}</td><td class="sub">${esc(c.revisado_por.join(", "))}</td></tr>`).join("")}
+      </tbody></table>` : `<div class="vazio">nenhum card ${filtro === "feitos" ? "revisado" : filtro === "revisar" ? "esperando revisão" : "analisado"}</div>`}
+  </div>`;
+  document.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { filtro = b.dataset.f; desenharCards(); });
+  const bu = $("#busca"); bu.oninput = () => { busca = bu.value; const pos = bu.selectionStart; desenharCards(); const nb = $("#busca"); nb.focus(); nb.setSelectionRange(pos, pos); };
+  document.querySelectorAll("tr[data-c]").forEach(tr => tr.onclick = () => { location.hash = `card/${encodeURIComponent(tr.dataset.c)}`; });
+}
+
+// ---------------- um card ----------------
+const STATUS = {ok: ["p-ok", "confere"], sugerido: ["p-sugerido", "sugestão"], conferir: ["p-conferir", "conferir"], diverge: ["p-diverge", "diverge"]};
+async function verCard(codigo) {
+  $("#vista").innerHTML = `<div class="caixa"><div class="vazio">carregando o card…</div></div>`;
+  try { cardAtual = await api(`/api/revisao/card/${encodeURIComponent(codigo)}`); } catch (e) { $("#vista").innerHTML = `<div class="caixa vazio">${esc(e.message)}</div>`; return; }
+  desenharCard();
+}
+const imgUrl = (foto, campo, modo) => `/api/imagem/${encodeURIComponent(cardAtual.codigo)}?r=${encodeURIComponent(foto)}${campo ? `&c=${encodeURIComponent(campo)}` : ""}${modo ? `&${modo}=1` : ""}`;
+
+function marcaHtml(m) {
+  const [cls, txt] = {certo: ["p-ok", "✓ certo"], corrigido: ["p-conferir", "✎ corrigido"], pendencia: ["p-diverge", "⚠ pendência"]}[m.acao];
+  const det = m.acao === "corrigido" ? `valor certo: ${m.valor_certo}` : m.acao === "pendencia" ? m.motivo : "";
+  return `<div class="marca"><span class="pill ${cls}" data-dica="${esc([det, `${m.analista} · ${m.data_hora}`].filter(Boolean).join("\n"))}">${txt}</span>
+    ${det ? `<span class="corta" style="max-width:130px;font-weight:400">${esc(det)}</span>` : ""}<a href="#" data-desfazer="${esc(m.campo)}" title="desfazer">desfazer</a></div>`;
+}
+function revisaoHtml(c) {
+  const m = cardAtual.marcas[c.nome];
+  if (editando?.campo === c.nome) {
+    const corr = editando.acao === "corrigido";
+    const ini = corr ? (m?.valor_certo || (String(c.encontrado || "").startsWith("não encontrado") ? "" : c.encontrado) || "") : (m?.motivo || "");
+    return `<form class="editar" data-salvar="${esc(c.nome)}" data-acao="${editando.acao}"><input name="v" placeholder="${corr ? "valor certo" : "motivo da pendência"}" value="${esc(ini)}"><button>ok</button></form>`;
+  }
+  if (m) return marcaHtml(m);
+  return `<div class="bts"><button class="b-certo" data-m="${esc(c.nome)}" data-a="certo" title="o robô acertou">✓ certo</button>
+    <button class="b-corr" data-m="${esc(c.nome)}" data-a="corrigido" title="o robô errou: escreva o valor certo">✎ corrigir</button>
+    <button class="b-pend" data-m="${esc(c.nome)}" data-a="pendencia" title="falta informação ou o documento está errado">⚠ pendência</button></div>`;
+}
+function linhaCampo(c) {
+  const [cls, txt] = STATUS[c.status] || ["p-neutro", c.status];
+  const naoAchou = String(c.encontrado || "").startsWith("não encontrado") || !c.encontrado;
+  const detalhe = [c.nota, c.fonte && `fonte: ${c.fonte}`, c.foto && !c.caixa && "sem contorno: o OCR não achou o valor nesta foto"].filter(Boolean).join("\n\n");
+  const doc = c.foto ? `<img class="thumb" data-src="${imgUrl(c.foto, c.caixa ? c.nome : "", c.caixa ? "recorte" : "mini")}" data-abrir="${esc(c.nome)}" alt=""
+      title="${c.caixa ? "abrir o documento com o contorno" : "abrir a foto"}">` : `<span class="sem-doc">sem foto</span>`;
+  return `<tr class="${cardAtual.marcas[c.nome] ? "feito" : ""}">
+    <td class="c-rot"><b>${esc(c.rotulo)}</b><small>${esc(c.aba)}</small></td>
+    <td class="c-val"><div class="v ${c.atual ? "" : "vazio-card"}">${c.atual ? resumo(c.atual, 40) : "vazio"}</div></td>
+    <td class="c-doc">${doc}</td>
+    <td class="c-rob c-val"><div class="v ${naoAchou ? "vazio-card" : ""}">${resumo(c.encontrado || "nada", 40)}</div>
+      <div class="linha-st"><span class="pill ${cls}" ${detalhe ? `data-dica="${esc(detalhe)}"` : ""}>${txt}${detalhe ? " ⓘ" : ""}</span>${c.caixa ? `<span class="info" title="o valor foi achado e contornado no documento">◎ no doc</span>` : ""}</div></td>
+    <td class="c-rev">${revisaoHtml(c)}</td></tr>`;
+}
+function itemLado(nivel, titulo, detalhe) {
+  return `<li><i class="ponto ${nivel}"></i><span class="corta" ${detalhe ? `data-dica="${esc(detalhe)}"` : ""}><b>${esc(titulo)}</b>${detalhe ? ` <span class="sub">${esc(detalhe)}</span>` : ""}</span></li>`;
+}
+function desenharCard() {
+  const r = cardAtual, campos = r.campos || [];
+  const feitos = campos.filter(c => r.marcas[c.nome]).length;
+  const atencao = campos.filter(c => c.status !== "ok"), confere = campos.filter(c => c.status === "ok");
+  const okSemMarca = confere.filter(c => !r.marcas[c.nome]).length;
+  const cardPend = r.marcas._card;
+  const NIVEL = {OK: "ok", ALERTA: "alerta", VERIFICAR: "alerta", NAO_VERIFICAVEL: "", DIVERGENTE: "erro"};
+  const conferencia = (r.conferencia || []).filter(x => !x.no_campo && x.status !== "OK");
+  const v = r.vistoria || {};
+  const vist = [...(v.fora_do_lugar || []).map(x => ["erro", "Fora do lugar", `"${x.foto}" recebeu ${x.e}`]),
+    ...(v.avarias || []).map(a => [a.gravidade === "grave" ? "erro" : "alerta", `Avaria · ${a.local}`, `${a.tipo} (${a.gravidade})`]),
+    ...(v.vidros || []).map(d => ["alerta", `Vidro · ${d.vidro}`, d.tipo]),
+    ...(v.fotos_com_problema || []).map(x => ["alerta", "Conferir foto", `${x.foto}${x.motivo ? `: ${x.motivo}` : ""}`])];
+  $("#vista").innerHTML = `
+    <div class="caixa"><div class="cabeca-card">
+      <a href="#cards">← cards</a>
+      <span class="placa mono">${esc(r.placa || r.codigo)}</span>
+      <span style="min-width:0">${resumo(r.veiculo, 60)}<small class="sub">card ${esc(r.codigo)} · analisado ${esc(r.analisado_em)}</small></span>
+      ${pillSit(r.situacao)}
+      <div class="prog"><div class="barra"><i style="width:${campos.length ? 100 * feitos / campos.length : 0}%"></i></div><small class="sub">${feitos} de ${campos.length} campos revisados</small></div>
+      <button class="leve" data-galeria title="todas as fotos e documentos do card">🖼 fotos (${(r.fotos || []).length})</button>
+      ${okSemMarca ? `<button class="leve" id="todos-certos" title="marca como certo todos os campos em que o card já batia com o documento">✓ ${okSemMarca} "confere" como certos</button>` : ""}
+      ${cardPend ? `<span><span class="sub">card:</span> ${marcaHtml(cardPend)}</span>` : editando?.campo === "_card" ? `<span style="min-width:280px">${revisaoHtml({nome: "_card"})}</span>`
+        : `<button class="leve" data-m="_card" data-a="pendencia" title="ex.: não mandou o CRLV">⚠ pendência do card</button>`}
+      ${botaoGravar()}
+    </div></div>
+    <div class="layout">
+      <div class="caixa" style="overflow-x:auto;padding:4px 8px"><table class="campos"><thead><tr><th>Campo</th><th>No card</th><th>Documento</th><th>Robô</th><th>Revisão</th></tr></thead><tbody>
+        ${atencao.length ? `<tr class="grupo"><td colspan="5">Precisa de atenção · ${atencao.length}</td></tr>${atencao.map(linhaCampo).join("")}` : ""}
+        ${confere.length ? `<tr class="grupo"><td colspan="5">Card já bate com o documento · ${confere.length}</td></tr>${confere.map(linhaCampo).join("")}` : ""}
+      </tbody></table></div>
+      <div class="lado">
+        ${r.avisos?.length ? `<div class="caixa"><h2>Avisos · ${r.avisos.length}</h2><ul class="lista-curta">${r.avisos.map(a => itemLado("alerta", "", a)).join("")}</ul></div>` : ""}
+        ${conferencia.length ? `<div class="caixa"><h2>Conferência · ${conferencia.length}</h2><ul class="lista-curta">${conferencia.map(x => itemLado(NIVEL[x.status] || "", x.nome, x.detalhe)).join("")}</ul></div>` : ""}
+        ${vist.length ? `<div class="caixa"><h2>Vistoria · ${vist.length}</h2><ul class="lista-curta">${vist.map(x => itemLado(...x)).join("")}</ul></div>` : ""}
+        ${r.fipe?.valor ? `<div class="caixa"><h2>FIPE</h2><ul class="lista-curta">${itemLado(r.fipe.status === "OK" ? "ok" : "alerta", `${r.fipe.valor} · ${r.fipe.codigo || ""}`, [r.fipe.modelo, r.fipe.detalhe].filter(Boolean).join(" · "))}</ul></div>` : ""}
+      </div>
+    </div>`;
+  ligarImgs();
+  document.querySelectorAll("img[data-abrir]").forEach(i => i.onclick = () => abrirDoCampo(i.dataset.abrir));
+  document.querySelector("[data-galeria]").onclick = () => abrirVisor(0, "");
+  $("#gravar").onclick = () => abrirGravar();
+  document.querySelectorAll("[data-m]").forEach(b => b.onclick = () => {
+    if (b.dataset.a === "certo") return salvar(b.dataset.m, "certo");
+    editando = {campo: b.dataset.m, acao: b.dataset.a}; desenharCard();
+    const inp = document.querySelector("form[data-salvar] input"); inp?.focus(); inp?.select();
+  });
+  document.querySelectorAll("form[data-salvar]").forEach(f => f.onsubmit = ev => {
+    ev.preventDefault(); const val = f.v.value.trim();
+    salvar(f.dataset.salvar, f.dataset.acao, f.dataset.acao === "corrigido" ? {valor_certo: val} : {motivo: val});
+  });
+  document.querySelectorAll("[data-desfazer]").forEach(a => a.onclick = ev => { ev.preventDefault(); salvar(a.dataset.desfazer, "desfeito"); });
+  const tc = $("#todos-certos");
+  if (tc) tc.onclick = async () => {
+    tc.disabled = true;
+    for (const c of confere.filter(c => !r.marcas[c.nome])) await salvar(c.nome, "certo", {}, false);
+    desenharCard(); toast("Campos que já batiam marcados como certos.");
+  };
+}
+async function salvar(campo, acao, extra = {}, redesenhar = true) {
+  const rolagem = scrollY;
+  try {
+    const r = await api("/api/revisao/marcar", {codigo: cardAtual.codigo, campo, acao, ...extra});
+    cardAtual.marcas = r.marcas; editando = null;
+  } catch (e) { toast(e.message, true); return; }
+  if (redesenhar) { desenharCard(); scrollTo(0, rolagem); }
+}
+
+// ---------------- visualizador: zoom no ponto, arrastar, girar, passar entre as fotos do card ----------------
+const visor = {aberto: false, i: 0, campo: "", z: 1, x: 0, y: 0, giro: 0, arrasto: null};
+const fotosCard = () => cardAtual?.fotos || [];
+function abrirDoCampo(nome) {
+  const c = cardAtual.campos.find(x => x.nome === nome);
+  const i = fotosCard().findIndex(f => f.rotulo === c.foto);
+  abrirVisor(Math.max(0, i), c.caixa ? c.nome : "", i < 0 ? c.foto : null);
+}
+function abrirVisor(i, campo, avulsa = null) {
+  Object.assign(visor, {aberto: true, i, campo, avulsa, z: 1, x: 0, y: 0, giro: 0});
+  $("#visor").hidden = false; document.body.style.overflow = "hidden";
+  desenharFaixa(); carregarVisor();
+}
+function fecharVisor() { visor.aberto = false; $("#visor").hidden = true; document.body.style.overflow = ""; }
+function fotoAtual() { return visor.avulsa ? {rotulo: visor.avulsa, origem: ""} : fotosCard()[visor.i]; }
+async function carregarVisor() {
+  const f = fotoAtual(); if (!f) return;
+  const campo = visor.campo && f.rotulo === cardAtual.campos.find(c => c.nome === visor.campo)?.foto ? visor.campo : "";
+  const comContorno = campo && $("#v-contorno").checked;
+  $("#v-titulo").textContent = f.rotulo;
+  $("#v-sub").textContent = campo ? ` · contorno: ${cardAtual.campos.find(c => c.nome === campo).rotulo}` : (f.usada_como ? ` · usada como ${f.usada_como}` : "");
+  $("#v-contorno-l").style.display = campo ? "" : "none";
+  $("#v-pos").textContent = visor.avulsa ? "" : `${visor.i + 1} de ${fotosCard().length}`;
+  document.querySelectorAll("#v-faixa button").forEach((b, k) => b.classList.toggle("on", k === visor.i && !visor.avulsa));
+  document.querySelector("#v-faixa button.on")?.scrollIntoView({block: "nearest", inline: "center"});
+  const img = $("#v-img"); img.style.visibility = "hidden"; $("#v-carrega").hidden = false;
+  try {
+    const url = await urlDe(imgUrl(f.rotulo, comContorno ? campo : "", ""));
+    if (fotoAtual() !== f) return;
+    img.onload = () => { $("#v-carrega").hidden = true; img.style.visibility = ""; aplicar(); };
+    img.src = url;
+  } catch { $("#v-carrega").textContent = "imagem indisponível"; }
+}
+function desenharFaixa() {
+  $("#v-faixa").innerHTML = fotosCard().map((f, k) => `<button data-k="${k}" title="${esc(f.rotulo)}"><img data-src="${imgUrl(f.rotulo, "", "mini")}" alt=""><span>${esc(f.rotulo)}</span></button>`).join("");
+  $("#v-faixa").querySelectorAll("button").forEach(b => b.onclick = () => { Object.assign(visor, {i: Number(b.dataset.k), avulsa: null, z: 1, x: 0, y: 0, giro: 0}); carregarVisor(); });
+  ligarImgs($("#v-faixa"));
+}
+function encaixe() {  // escala que faz a foto (girada ou não) caber no palco
+  const img = $("#v-img"), p = $("#v-palco").getBoundingClientRect();
+  if (!img.naturalWidth) return 1;
+  const deitada = visor.giro % 180 !== 0, w = deitada ? img.naturalHeight : img.naturalWidth, h = deitada ? img.naturalWidth : img.naturalHeight;
+  return Math.min((p.width - 24) / w, (p.height - 24) / h);
+}
+function aplicar() {
+  const img = $("#v-img"), s = encaixe() * visor.z;
+  img.style.transform = `translate(calc(-50% + ${visor.x}px), calc(-50% + ${visor.y}px)) rotate(${visor.giro}deg) scale(${s})`;
+  $("#v-z").textContent = `${Math.round(s * 100)}%`;
+}
+function zoom(fator, cx = 0, cy = 0) {  // cx, cy: ponto (a partir do centro do palco) que fica parado
+  const z = Math.min(12, Math.max(0.5, visor.z * fator)), k = z / visor.z;
+  visor.x = cx - (cx - visor.x) * k; visor.y = cy - (cy - visor.y) * k; visor.z = z;
+  if (z <= 1) { visor.x = visor.y = 0; }
+  aplicar();
+}
+const doCentro = ev => { const r = $("#v-palco").getBoundingClientRect(); return [ev.clientX - r.left - r.width / 2, ev.clientY - r.top - r.height / 2]; };
+$("#v-palco").addEventListener("wheel", ev => { ev.preventDefault(); zoom(ev.deltaY < 0 ? 1.2 : 1 / 1.2, ...doCentro(ev)); }, {passive: false});
+$("#v-palco").addEventListener("dblclick", ev => { visor.z > 1.05 ? (Object.assign(visor, {z: 1, x: 0, y: 0}), aplicar()) : zoom(2.5, ...doCentro(ev)); });
+$("#v-palco").addEventListener("pointerdown", ev => { visor.arrasto = {x: ev.clientX - visor.x, y: ev.clientY - visor.y}; ev.currentTarget.setPointerCapture(ev.pointerId); ev.currentTarget.classList.add("arrastando"); });
+$("#v-palco").addEventListener("pointermove", ev => { if (!visor.arrasto) return; visor.x = ev.clientX - visor.arrasto.x; visor.y = ev.clientY - visor.arrasto.y; aplicar(); });
+const solta = () => { visor.arrasto = null; $("#v-palco").classList.remove("arrastando"); };
+$("#v-palco").addEventListener("pointerup", solta); $("#v-palco").addEventListener("pointercancel", solta);
+$("#v-contorno").onchange = carregarVisor;
+addEventListener("resize", () => visor.aberto && aplicar());
+const passo = n => { if (visor.avulsa || !fotosCard().length) return; visor.i = (visor.i + n + fotosCard().length) % fotosCard().length; Object.assign(visor, {z: 1, x: 0, y: 0, giro: 0}); carregarVisor(); };
+const ACOES_VISOR = {fechar: fecharVisor, ant: () => passo(-1), prox: () => passo(1), mais: () => zoom(1.3), menos: () => zoom(1 / 1.3),
+  ajustar: () => { Object.assign(visor, {z: 1, x: 0, y: 0}); aplicar(); },
+  real: () => { Object.assign(visor, {z: 1 / encaixe(), x: 0, y: 0}); aplicar(); },
+  dir: () => { visor.giro = (visor.giro + 90) % 360; Object.assign(visor, {x: 0, y: 0}); aplicar(); },
+  esq: () => { visor.giro = (visor.giro + 270) % 360; Object.assign(visor, {x: 0, y: 0}); aplicar(); }};
+document.querySelectorAll("#visor [data-v]").forEach(b => b.onclick = () => ACOES_VISOR[b.dataset.v]());
+document.addEventListener("keydown", ev => {
+  if (visor.aberto) {
+    const k = {Escape: "fechar", ArrowLeft: "ant", ArrowRight: "prox", "+": "mais", "=": "mais", "-": "menos", "0": "ajustar", "1": "real", r: "dir", R: "esq"}[ev.key];
+    if (k) { ev.preventDefault(); ACOES_VISOR[k](); }
+    return;
+  }
+  if (ev.key === "Escape") document.querySelectorAll(".janela-fundo:not([hidden])").forEach(j => { if (!$("#crm-entrando").hidden) return; j.hidden = true; });
+  if (ev.key === "Escape" && editando) { editando = null; desenharCard(); }
+});
+
+// ---------------- pendências ----------------
+async function verPendencias() {
+  $("#vista").innerHTML = `<div class="caixa"><div class="vazio">carregando…</div></div>`;
+  let p;
+  try { p = (await api("/api/revisao/pendencias")).pendencias; } catch (e) { $("#vista").innerHTML = `<div class="caixa vazio">${esc(e.message)}</div>`; return; }
+  $("#vista").innerHTML = `<div class="caixa"><h2>Pendências em aberto · ${p.length}</h2>
+    ${p.length ? `<table><thead><tr><th>Placa</th><th>Campo</th><th>Motivo</th><th>No card</th><th>Robô achou</th><th>Quem</th><th>Quando</th></tr></thead><tbody>
+      ${p.map(m => `<tr class="clica" data-c="${esc(m.codigo)}"><td class="mono nw"><b>${esc(m.placa || m.codigo)}</b></td><td class="nw">${esc(m.rotulo)}</td><td style="max-width:320px">${resumo(m.motivo, 60)}</td>
+        <td style="max-width:180px">${resumo(m.valor_card, 28)}</td><td style="max-width:180px">${resumo(m.valor_robo, 28)}</td><td class="sub nw">${esc(m.analista)}</td><td class="sub nw">${esc(m.data_hora)}</td></tr>`).join("")}</tbody></table>`
+      : `<div class="vazio">nenhuma pendência em aberto</div>`}</div>`;
+  document.querySelectorAll("tr[data-c]").forEach(tr => tr.onclick = () => { location.hash = `card/${encodeURIComponent(tr.dataset.c)}`; });
+}
+
+// ---------------- acurácia ----------------
+const acertoHtml = a => a == null ? `<span class="sub">-</span>` : `<span class="acerto ${a >= 95 ? "bom" : a >= 80 ? "medio" : "ruim"}">${a}%</span>`;
+function tabelaGrupo(titulo, lista, comErros) {
+  if (!lista.length) return "";
+  return `<div class="caixa"><h2>${titulo}</h2><table><thead><tr><th></th><th>Acerto</th><th>Certos</th><th>Corrigidos</th><th>Pendências</th>${comErros ? "<th>Onde errou</th>" : ""}</tr></thead><tbody>
+    ${lista.map(g => `<tr><td class="nw"><b>${esc(g.nome)}</b></td><td>${acertoHtml(g.acerto)}</td><td>${g.certos}</td><td>${g.corrigidos}</td><td>${g.pendencias}</td>
+      ${comErros ? `<td>${g.erros.length ? `<span class="pill p-conferir" data-dica="${esc(g.erros.map(e => `${e.placa || e.codigo}: robô "${e.robo}" → certo "${e.certo}" (${e.analista})`).join("\n"))}">${g.erros.length} exemplo${g.erros.length > 1 ? "s" : ""} ⓘ</span>` : ""}</td>` : ""}</tr>`).join("")}
+  </tbody></table></div>`;
+}
+async function verAcuracia() {
+  $("#vista").innerHTML = `<div class="caixa"><div class="vazio">carregando…</div></div>`;
+  let a;
+  try { a = await api("/api/revisao/acuracia"); } catch (e) { $("#vista").innerHTML = `<div class="caixa vazio">${esc(e.message)}</div>`; return; }
+  const g = a.geral || {certos: 0, corrigidos: 0, pendencias: 0, acerto: null};
+  const SIT_NOME = {ok: "card já batia (confere)", sugerido: "card vazio (sugestão)", conferir: "conferir", diverge: "diverge"};
+  $("#vista").innerHTML = `<div class="caixa"><h2>Acurácia do robô${a.empresa ? ` · ${esc(a.empresa.rotulo)}` : ""}</h2>
+      <div class="numeros">
+        <div class="num"><b>${acertoHtml(g.acerto)}</b><span data-dica="certos ÷ (certos + corrigidos). Pendência não entra: diz que falta algo no card, não que o robô leu errado.">acerto geral ⓘ</span></div>
+        <div class="num"><b>${a.cards}</b><span>cards com revisão</span></div>
+        <div class="num"><b>${g.certos}</b><span>campos certos</span></div>
+        <div class="num"><b>${g.corrigidos}</b><span>campos corrigidos</span></div>
+        <div class="num"><b>${g.pendencias}</b><span>pendências</span></div>
+      </div>
+      <p class="sub" style="margin:10px 0 0">Conta só a revisão da análise atual de cada card. <a href="#" id="exportar">Baixar todas as marcas (CSV)</a></p></div>
+    ${tabelaGrupo("Por campo · pior primeiro", a.por_campo, true)}
+    ${tabelaGrupo("Por documento", a.por_documento, false)}
+    ${tabelaGrupo("Pelo que o robô disse", a.por_situacao_do_robo.map(x => ({...x, nome: SIT_NOME[x.nome] || x.nome})), false)}
+    ${tabelaGrupo("Por analista", a.por_analista, false)}`;
+  $("#exportar").onclick = async ev => {
+    ev.preventDefault();
+    const b = await api("/api/revisao/exportar");
+    Object.assign(document.createElement("a"), {href: URL.createObjectURL(b), download: `revisoes-${empresa?.slug || "robo"}.csv`}).click();
+  };
+}
+
+entrar();
+setInterval(() => { if (!$("#app").hidden && (location.hash || "#cards") === "#cards" && document.visibilityState === "visible" && !busca) verCards(); }, 30000);
+</script>
+</body>
+</html>

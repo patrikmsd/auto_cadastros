@@ -8,9 +8,7 @@
 :root{--fundo:#f4f6fa;--card:#fff;--txt:#1b2333;--sub:#667085;--borda:#e3e7ef;--acento:#3157d5;--acentof:#e8eefc;--ia:#7c3aed;
   --ok:#14804a;--okf:#e5f6ec;--alerta:#a15c00;--alertaf:#fff3dc;--erro:#c0262d;--errof:#fde8e8;--neutrof:#eef0f4;
   --raio:56,189,248;--palpebra:#cbd6f2;--esclera:#fff;--mini:#dfe5f1}
-@media (prefers-color-scheme:dark){:root{--fundo:#11151c;--card:#1a2029;--txt:#e6e9ef;--sub:#98a2b3;--borda:#2a3240;--acento:#7d9bff;
-  --acentof:#1f2a44;--ok:#4cc38a;--okf:#15301f;--alerta:#f0b44c;--alertaf:#33280f;--erro:#f27a7f;--errof:#3a1a1c;--neutrof:#232a35;
-  --palpebra:#3a4766;--esclera:#e9eefb;--mini:#232b38}}
+/* tema claro sempre (pedido do Patrik, 17/12/2026): o tema escuro automático deixava as cores ruins */
 *{box-sizing:border-box}
 body{margin:0;background:var(--fundo);color:var(--txt);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:1040px;margin:0 auto;padding:28px 16px}
@@ -31,6 +29,10 @@ th{font-size:12px;color:var(--sub);font-weight:600}
 @keyframes gira{to{transform:rotate(360deg)}}
 ol{margin:6px 0 0;padding-left:20px}li{margin:3px 0}
 .vazio{color:var(--sub);text-align:center;padding:24px}
+th,td.nw,.nw{white-space:nowrap}
+.cabeca{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}.cabeca h1{flex:1}
+.atalhos{display:flex;gap:8px}.atalhos a{padding:6px 12px;border-radius:9px;border:1px solid var(--borda);background:var(--card);color:var(--acento);text-decoration:none;font-weight:600;font-size:13px}
+.det{display:flex;flex-wrap:nowrap;gap:0 6px;margin-top:3px}.det span{white-space:nowrap}.det span+span::before{content:"·";margin-right:6px}
 
 /* ---------- cards em análise ---------- */
 .ao-vivo{display:grid;gap:14px}
@@ -118,7 +120,8 @@ ol{margin:6px 0 0;padding-left:20px}li{margin:3px 0}
 </head>
 <body>
 <main>
-  <h1>Assistente de conferência</h1>
+  <div class="cabeca"><h1>Assistente de conferência</h1>
+    <nav class="atalhos"><a href="/revisao">Mesa de revisão</a><a href="/admin">Administração</a></nav></div>
   <div class="sub">O robô confere o card (só leitura) e a extensão mostra o resultado dentro do PowerCRM, campo a campo.</div>
 
   <div class="caixa">
@@ -316,6 +319,8 @@ async function carregar(img, t, i, tipo, tentativa = 0) {
   } catch {}
 }
 
+const plural = (n, um, varios) => `${n ?? 0} ${Number(n) === 1 ? um : varios}`;
+const reais = v => Number(v).toLocaleString("pt-BR", {style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2});
 async function atualizar(){
   let lista;
   try {
@@ -337,10 +342,10 @@ async function atualizar(){
         : t.estado === "fila" ? pill("neutro", "na fila") : t.estado === "pronto" ? pill("ok", "pronto · abra no CRM")
         : pill(t.estado === "pulado" ? "neutro" : "erro", esc(t.erro || t.estado));
       const res = t.estado === "pronto" ? `${pill(...(SIT[t.situacao] || ["neutro", esc(t.situacao)]))}
-        <div class="sub">${t.sugeridos} sugestão(ões) · ${t.campos} campo(s)${t.custo_rs != null ? ` · R$ ${String(t.custo_rs).replace(".", ",")}` : ""}</div>` : "";
-      return `<tr><td><b class="mono">${esc(t.codigo || t.pedido)}</b><div class="sub mono">${esc(t.placa || "")}</div>
+        <div class="sub det"><span>${plural(t.sugeridos, "sugestão", "sugestões")}</span>${t.custo_rs != null ? `<span>${reais(t.custo_rs)}</span>` : ""}</div>` : "";
+      return `<tr><td class="nw"><b class="mono">${esc(t.codigo || t.pedido)}</b><div class="sub mono">${esc(t.placa || "")}</div>
         ${t.por?.length ? `<div class="sub">por ${esc(t.por.join(", "))}</div>` : ""}</td>
-        <td>${esc((t.veiculo || "").slice(0, 50))}</td><td>${est}</td><td>${res}</td></tr>`;
+        <td>${esc((t.veiculo || "").slice(0, 50))}</td><td>${est}</td><td class="nw">${res}</td></tr>`;
     }).join("");
 }
 atualizar();

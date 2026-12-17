@@ -8,9 +8,7 @@
 :root{--bg:#f3f5f9;--card:#fff;--card2:#f8f9fc;--txt:#18202e;--sub:#5d6878;--borda:#e2e6ee;--acento:#3b5bdb;--acentof:#e8edff;
 --ok:#16794a;--okf:#e2f5ea;--erro:#c0311f;--errof:#fde9e6;--alerta:#a15c00;--alertaf:#fff3d9;--neutro:#6b7280;--neutrof:#eef0f4;
 --log:#0f141c;--logtxt:#cdd5df;--sombra:0 1px 2px #0000000d,0 4px 14px #00000008}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0d1117;--card:#161b23;--card2:#1b212b;--txt:#e7ebf1;--sub:#98a2b2;
---borda:#29303b;--acento:#7d9bff;--acentof:#1a2442;--ok:#4cc38a;--okf:#11301f;--erro:#ff7b6e;--errof:#3a1714;--alerta:#f0b429;--alertaf:#33280c;
---neutro:#9aa3b0;--neutrof:#222833;--sombra:none}}
+/* tema claro sempre (pedido do Patrik, 17/12/2026): o tema escuro automático deixava as cores ruins */
 *{box-sizing:border-box}html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .sub{color:var(--sub);font-size:12px}.mono{font-family:ui-monospace,Consolas,monospace}b{font-weight:600}
@@ -201,6 +199,7 @@ function chaveado(id, itens){ // [[chave, html]]: troca só o item que mudou (a 
   itens.forEach(([k,h],i)=>{ if (atuais[i]._h !== h) { const novo = document.createRange().createContextualFragment(h.replace(/^<(\w+) /, `<$1 data-k="${esc(k)}" `)).firstElementChild; novo._h = h; atuais[i].replaceWith(novo); } });
 }
 function put(id, html){ if (cacheHtml[id] !== html) { cacheHtml[id] = html; $(id).innerHTML = html; } }
+const pl = (n, um, varios) => `${n} ${Number(n) === 1 ? um : varios}`;
 function kv(obj){ const linhas = Object.entries(obj).filter(([,v])=>v!==""&&v!=null); return linhas.length ? `<dl class="kv">${linhas.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>` : ""; }
 function estado(id, e, ns){ // selo de cada seção: aguardando / rodando / concluído
   const feito = (e.etapas||[]).filter(t=>ns.includes(t.n)), agora = feito.find(t=>!t.fim && e.status==="rodando");
@@ -247,7 +246,7 @@ function render(e){
   put("k-card", e.card?.placa ? `<span class="placa"><i>BRASIL</i><span>${esc(e.card.placa)}</span></span><div><b>${esc((e.card.veiculo||"").replace(/^[^,]+,\s*/,""))}</b><span class="desc">${esc((e.card.veiculo||"").split(",")[0])} · cotação de ${esc(e.card.criado_em)}</span></div>` : "");
   put("k-custo", e.custos?.length ? brl((e.custo_total_usd||0)*e.dolar, 3) + ` <span class="sub">(${e.custos.length})</span>` : "R$ 0");
   put("k-inc", String(e.incertezas?.length||0));
-  put("k-grav", e.gravados ? `${e.gravados} gravada(s)` : `${e.bloqueados??0} bloqueada(s)`);
+  put("k-grav", e.gravados ? pl(e.gravados, "gravada", "gravadas") : pl(e.bloqueados??0, "bloqueada", "bloqueadas"));
 
   lote(e);
   if (vendo) e = {...e, ...vendo.estado, status: "concluido"};  // botão "ver": seções mostram o card escolhido
@@ -282,11 +281,11 @@ function veredito(e){
   if (f) d.push([f.certeza?"OK":f.status, "🏷️", f.certeza?"Modelo confirmado na FIPE oficial":"Modelo × FIPE: "+st(f.status)[2].toLowerCase(),
     f.oficial ? `${f.oficial.Modelo} · ${f.oficial.Valor} (${f.mes})` : f.detalhe]);
   if (vr) d.push([vr.fotos_com_problema.length||vr.avarias.length||vr.vidros_danos.length?"ALERTA":"OK", "📸", `${vr.fotos_analisadas} fotos analisadas pela IA`,
-    junta([`${vr.fotos_com_problema.length} a refazer/conferir`, vr.avarias.length&&`${vr.avarias.length} possível(is) avaria(s)`, vr.vidros_danos.length?`${vr.vidros_danos.length} dano(s) em vidro`:"vidros sem dano", vr.painel.km[0]&&`km ${vr.painel.km[0].replace(/[^\d.]/g,"")}`])]);
+    junta([`${vr.fotos_com_problema.length} a refazer/conferir`, vr.avarias.length&&pl(vr.avarias.length, "possível avaria", "possíveis avarias"), vr.vidros_danos.length?pl(vr.vidros_danos.length, "dano em vidro", "danos em vidro"):"vidros sem dano", vr.painel.km[0]&&`km ${vr.painel.km[0].replace(/[^\d.]/g,"")}`])]);
   if (docs.length) d.push([docs.some(x=>Object.values(x.conferencia||{}).some(v=>v!=="OK"))?"DIVERGENTE":"OK", "📄", `${docs.length} documentos lidos pelo OCR local`,
     `${docs.reduce((n,x)=>n+x.linhas,0)} linhas · nada saiu do computador`]);
-  if (e.incertezas?.length) d.push(["ALERTA", "❔", `${e.incertezas.length} informação(ões) sem certeza`, "registradas para revisão humana"]);
-  if (e.status!=="rodando" && !e.lote) d.push(["OK", "⏱️", `${dur(tempo)} · ${brl((e.custo_total_usd||0)*e.dolar, 3)} de IA`, `${e.custos?.length||0} chamadas · ${e.gravados?e.gravados+" gravação(ões) no CRM":"nada alterado no CRM"}`]);
+  if (e.incertezas?.length) d.push(["ALERTA", "❔", `${pl(e.incertezas.length, "informação", "informações")} sem certeza`, "registradas para revisão humana"]);
+  if (e.status!=="rodando" && !e.lote) d.push(["OK", "⏱️", `${dur(tempo)} · ${brl((e.custo_total_usd||0)*e.dolar, 3)} de IA`, `${e.custos?.length||0} chamadas · ${e.gravados?pl(e.gravados, "gravação", "gravações")+" no CRM":"nada alterado no CRM"}`]);
   put("destaques", d.length ? `<div class="itens">${d.map(([s,ic,t,x])=>`<div class="item ${s} entra"><span class="ico">${ic}</span><div><b>${esc(t)}</b><span class="desc">${esc(x)}</span></div></div>`).join("")}</div>` : "");
   const ordem = {DIVERGENTE:0, ALERTA:1, NAO_VERIFICAVEL:2, OK:3};
   if (conf.length) put("conf", `<div class="itens">${[...conf].sort((a,b)=>ordem[a.status]-ordem[b.status]).map(i=>`<div class="item ${esc(i.status)} entra"><span class="ico">${st(i.status)[1]}</span><div><b>${esc(i.nome)}</b><span class="desc">${esc(i.detalhe)}</span></div></div>`).join("")}</div>`);
@@ -314,7 +313,7 @@ function fipe(e){
     <span class="txt">${esc(p.texto)}</span>${p.feito?`<span class="desc">→ ${esc(p.feito)}</span>`:""}<span class="desc" ${p.estado==="rodando"?`data-desde="${p.inicio}"`:""}>${p.fim?dur(p.fim-p.inicio):""}</span></li>`]));
   if (!f) { if (passos.length) put("fipe", `<div class="veredito analisando varredura" style="padding:14px"><div class="selo" style="width:56px;height:56px;font-size:26px"><span>🏷️</span></div><div><b>Consultando a FIPE oficial…</b><span class="desc">${esc(passos.at(-1).texto)}</span></div></div>`); return; }
   const o = f.oficial, pv = f.provas||{}, ia = f.ia;
-  put("fipe-mes", o ? `${esc(f.mes)} · autenticação <span class="mono">${esc(o.Autenticacao)}</span>` : "");
+  put("fipe-mes", o ? `${esc(f.mes)} · ${o.Autenticacao ? `autenticação <span class="mono">${esc(o.Autenticacao)}</span>` : `fonte ${esc(o.Fonte || "")}`}` : "");
   const cabeca = `<div class="item ${esc(f.status)} entra" style="margin-bottom:12px"><span class="ico">${st(f.status)[1]}</span><div><b>${f.certeza?"Modelo confirmado com certeza":st(f.status)[2]}</b><span class="desc">${esc(f.detalhe)}</span></div></div>`;
   if (!o) return put("fipe", cabeca);
   const igual = (a,b)=>String(a||"").toUpperCase()===String(b||"").toUpperCase();
@@ -347,8 +346,8 @@ function vistoria(e){
       <div class="bloco"><span class="sub">Veículo nas fotos</span><b>${esc(junta([vc.marca,vc.modelo]," ")||"—")}</b><span class="desc">${esc(junta([vc.tipo,vc.carroceria,vc.cor]).toLowerCase())}</span><span class="desc">placa lida: ${esc(Object.entries(r.placas_lidas).map(([p,n])=>`${p} (${n}x)`).join(", ")||"nenhuma")}</span></div>
       <div class="bloco"><span class="sub">Painel</span><b>${pn.ligado===true?"ligado":pn.ligado===false?"desligado":"não aparece"}</b><span class="desc">${esc(pn.km.join(", ")||"km não lido")}</span>${pn.mensagens.length?`<span class="desc">mensagem: ${esc(pn.mensagens.join(", "))}</span>`:""}</div>
       <div class="bloco"><span class="sub">Fotos × card</span>${r.cruzamento.map(c=>pill(st(c.status)[0], st(c.status)[1]+" "+esc(c.item))).join(" ")||"—"}</div>
-      <div class="bloco"><span class="sub">Vidros</span>${r.vidros_danos.length?pill("erro",`${r.vidros_danos.length} possível(is) dano(s)`):pill("ok","nenhum dano visto")}${li(r.vidros_danos.map(d=>`${d.vidro}: ${d.tipo}`))}</div>
-      <div class="bloco"><span class="sub">Avarias (confirmar olhando)</span>${r.avarias.length?pill("alerta",`${r.avarias.length} possível(is)`):pill("ok","nenhuma")}${li(r.avarias.map(a=>`${a.local}: ${a.tipo}`))}</div>
+      <div class="bloco"><span class="sub">Vidros</span>${r.vidros_danos.length?pill("erro",pl(r.vidros_danos.length, "possível dano", "possíveis danos")):pill("ok","nenhum dano visto")}${li(r.vidros_danos.map(d=>`${d.vidro}: ${d.tipo}`))}</div>
+      <div class="bloco"><span class="sub">Avarias (confirmar olhando)</span>${r.avarias.length?pill("alerta",pl(r.avarias.length, "possível", "possíveis")):pill("ok","nenhuma")}${li(r.avarias.map(a=>`${a.local}: ${a.tipo}`))}</div>
       <div class="bloco"><span class="sub">Fotos a refazer / conferir</span>${r.fotos_com_problema.length?pill("erro",`${r.fotos_com_problema.length} foto(s)`):pill("ok","todas ok")}${li(r.fotos_com_problema.map(p=>p.foto))}</div></div>`); }
   const filtro = $("vist-filtro").checked;
   const itens = fotos.map((f,i)=>[f,i]).filter(([f])=>!filtro || prob.has(f.rotulo) || temDano(resp[f.rotulo])).map(([f,i])=>{
@@ -395,7 +394,7 @@ function documentos(e){
   window._docs = docs;
   put("docs", docs.map(([rot,d],i)=>{ const ia = iaDocs[rot], achados = Object.entries(d.achados||{}).filter(([,v])=>v.length), conf = Object.entries(d.conferencia||{});
     return `<div class="doc entra"><img src="/img/${d.imagem}" loading="lazy" onclick="abrirImg('${d.imagem}', _docs[${i}][0])" alt="">
-      <div class="corpo"><h3>${esc(rot)}</h3><div>${pill("info",esc(d.tipo))} <span class="sub">${d.linhas} linhas · ${d.segundos}s</span></div>
+      <div class="corpo"><h3>${esc(rot)}</h3><div>${pill("info",esc(d.tipo))} <span class="sub">${pl(d.linhas, "linha", "linhas")} · ${d.segundos}s</span></div>
       <div>${conf.map(([k,v])=>pill(v==="OK"?"ok":"erro", `${v==="OK"?"✓":"✕"} ${esc(k)} ${v==="OK"?"confere":"diverge"}`)).join(" ")}</div>
       ${ia?`<div>${pill(ia.corresponde_ao_card==="sim"?"ok":ia.corresponde_ao_card==="nao"?"erro":"alerta", ia.corresponde_ao_card==="sim"?"🤖 é deste carro":ia.corresponde_ao_card==="nao"?"🤖 outro veículo":"🤖 inconclusivo")}<span class="desc">${esc(ia.veiculo_no_documento)}</span></div>`:""}
       ${achados.length?`<details><summary>o que o OCR achou</summary>${kv(Object.fromEntries(achados.map(([k,v])=>[k, esc(v.join(", "))])))}</details>`:""}

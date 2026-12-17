@@ -212,7 +212,7 @@
     const fila = res.campos.filter(c => estadoDe(c) === "sugerido" && c.pode_preencher && !errados[c.nome]);
     const feitos = fila.filter(c => preencher(c, true));
     const outras = [...new Set(fila.filter(c => !(c.nome in preenchidos)).map(c => c.aba))];
-    aviso(`${feitos.length} campo(s) preenchido(s). Confira e clique em Salvar.` +
+    aviso(`${feitos.length === 1 ? "1 campo preenchido" : `${feitos.length} campos preenchidos`}. Confira e clique em Salvar.` +
           (outras.length ? ` Abra a aba ${outras.join(" / ")} e clique em Preencher tudo de novo para o resto.` : ""), feitos.length > 0);
     atualizarTudo();
   }
@@ -367,7 +367,7 @@
     ].join("");
     const valor = estado === "sugerido" || estado === "preenchido" ? `<div class="valor">${esc(estado === "preenchido" ? preenchidos[c.nome].valor : c.encontrado)}</div>`
       : estado === "ok" ? "" : `<div class="de-para"><span>no card: <b>${esc(c.atual || "(vazio)")}</b></span>${c.encontrado ? `<span>encontrado: <b>${esc(c.encontrado)}</b></span>` : ""}</div>`;
-    return `<div class="item ${estado}${errados[c.nome] ? " errado" : ""}"><div class="linha"><span class="rot"><i></i>${esc(c.rotulo)} <small>${esc(c.aba)}</small></span>
+    return `<div class="item ${estado}${errados[c.nome] ? " errado" : ""}"><div class="linha"><span class="rot" title="${esc(c.rotulo)} · aba ${esc(c.aba)}"><i></i>${esc(c.rotulo)} <small>${esc(c.aba)}</small></span>
       <span class="botoes">${botoes}</span></div>${valor}<div class="fonte">${esc(c.fonte)}</div>
       ${c.nota ? `<details><summary>${esc(c.nota.slice(0, 90))}${c.nota.length > 90 ? "…" : ""}</summary>${esc(c.nota)}</details>` : ""}
       <label class="marca"><input type="checkbox" data-acao="errado" data-nome="${esc(c.nome)}" ${errados[c.nome] ? "checked" : ""}> está errado</label></div>`;
@@ -400,9 +400,9 @@
       const gerais = res.conferencia.filter(i => i.status !== "OK" && !i.no_campo);  // o que não tem campo na tela (mensalidade, fotos...)
       const v = res.vistoria, f = res.fipe, obs = res.observacoes || [];
       corpo = `
-        <div class="contagem">${pill("sugerido", `${sug.length} para preencher`)}${pill("preenchido", `${pre.length} preenchido(s)`)}${pill("diverge", `${div.length} diverge`)}${pill("conferir", `${conf.length} conferir`)}${pill("ok", `${ok.length} confere`)}</div>
+        <div class="contagem">${pill("sugerido", `${sug.length} para preencher`)}${pill("preenchido", `${pre.length} ${pre.length === 1 ? "preenchido" : "preenchidos"}`)}${pill("diverge", `${div.length} diverge`)}${pill("conferir", `${conf.length} conferir`)}${pill("ok", `${ok.length} confere`)}</div>
         ${(res.avisos || []).map(t => `<div class="alerta">${esc(t)}</div>`).join("")}
-        ${pre.length ? `<div class="salvar">${pre.length} campo(s) preenchido(s) pela IA na tela. <b>Confira e clique em Salvar.</b> O robô não salva.</div>` : ""}
+        ${pre.length ? `<div class="salvar">${pre.length === 1 ? "1 campo preenchido" : `${pre.length} campos preenchidos`} pela IA na tela. <b>Confira e clique em Salvar.</b> O robô não salva.</div>` : ""}
         ${sug.length ? `<h3>Para preencher</h3>${sug.map(itemCampo).join("")}` : ""}
         ${pre.length ? `<h3>Preenchidos pela IA (falta salvar)</h3>${pre.map(itemCampo).join("")}` : ""}
         ${div.length ? `<h3>Divergências</h3>${div.map(itemCampo).join("")}` : ""}
@@ -410,11 +410,11 @@
         ${gerais.length ? `<h3>Conferência geral</h3>${gerais.map(i => `<div class="item ${STATUS_ITEM[i.status]}"><div class="rot"><i></i>${esc(i.nome)}</div>
             <details><summary>${esc(i.detalhe.slice(0, 110))}${i.detalhe.length > 110 ? "…" : ""}</summary>${esc(i.detalhe)}</details></div>`).join("")}` : ""}
         ${f && f.valor ? `<h3>FIPE oficial · ${esc(f.mes)}</h3><div class="item ${STATUS_ITEM[f.status] || "conferir"}"><div class="rot"><i></i>${esc(f.modelo)}</div>
-            <div class="valor">${esc(f.valor)} <small>código ${esc(f.codigo)}</small></div><div class="fonte">autenticação ${esc(f.autenticacao)}</div></div>` : ""}
+            <div class="valor">${esc(f.valor)} <small>código ${esc(f.codigo)}</small></div><div class="fonte">${f.autenticacao ? `autenticação ${esc(f.autenticacao)}` : `fonte ${esc(f.fonte || "")}`}</div></div>` : ""}
         ${v || res.fotos?.length ? resumoFotos(v) : ""}
         ${res.incertezas.length ? `<details class="bloco"><summary>${res.incertezas.length} informação(ões) sem certeza</summary>${res.incertezas.map(x =>
             `<div class="item conferir"><div class="rot"><i></i>${esc(x.campo)}: ${esc(x.valor || "-")}</div><div class="fonte">${esc(x.motivo)} · ${esc(x.fonte)}</div></div>`).join("")}</details>` : ""}
-        ${ok.length ? `<details class="bloco"><summary>${ok.length} campo(s) conferido(s) e batendo</summary>${ok.map(itemCampo).join("")}</details>` : ""}
+        ${ok.length ? `<details class="bloco"><summary>${ok.length === 1 ? "1 campo conferido e batendo" : `${ok.length} campos conferidos e batendo`}</summary>${ok.map(itemCampo).join("")}</details>` : ""}
         ${obs.length ? `<details class="bloco"><summary>${obs.length} observação(ões) já enviada(s) deste card</summary>${obs.map(o =>
             `<div class="anterior"><b>${esc(o.analista || "sem nome")}</b> · ${esc(o.data_hora)}<br>${esc(o.texto)}${o.campos_errados?.length ? `<br><small>errados: ${esc(o.campos_errados.map(x => x.rotulo).join(", "))}</small>` : ""}</div>`).join("")}</details>` : ""}
         <div class="rodape">Analisado em ${esc(res.analisado_em)}${res.segundos ? ` · ${res.segundos}s` : ""}${res.custo_rs != null ? ` · R$ ${String(res.custo_rs).replace(".", ",")} de IA` : ""}<br>
@@ -815,7 +815,7 @@
     :host{--txt:#1b2333;--sub:#667085;--borda:#e3e7ef;--card:#fff;--acento:#3157d5;--acentof:#e8eefc;--ia:#7c3aed}
     *{box-sizing:border-box;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
     .empresa{display:inline-block;margin-left:6px;padding:0 7px;border-radius:4px;color:#fff;font:700 10px/17px system-ui;letter-spacing:.05em;vertical-align:middle}
-    .painel{position:fixed;top:64px;right:12px;width:370px;max-height:calc(100vh - 80px);display:flex;flex-direction:column;background:var(--card);color:var(--txt);
+    .painel{position:fixed;top:64px;right:12px;width:400px;max-height:calc(100vh - 80px);display:flex;flex-direction:column;background:var(--card);color:var(--txt);
       border:1px solid var(--borda);border-radius:14px;box-shadow:0 12px 40px rgba(16,24,40,.22);font-size:13px;line-height:1.4;animation:entra .25s ease-out}
     @keyframes entra{from{opacity:0;transform:translateX(20px)}}
     .topo{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;padding:12px 14px;border-bottom:1px solid var(--borda);
@@ -855,6 +855,7 @@
     .item.lista>div{margin:3px 0}
     .linha{display:flex;justify-content:space-between;gap:6px;align-items:center}
     .rot{font-weight:600}.rot small{font-weight:400;margin-left:2px}
+    .linha>.rot{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .valor{font:600 14px ui-monospace,Consolas,monospace;margin:3px 0;word-break:break-all}
     .de-para{display:flex;flex-direction:column;font-size:12px;margin:3px 0}
     .fonte{font-size:11.5px;color:var(--sub)}

@@ -51,7 +51,9 @@ Incertezas: `robo/saida/incertezas.csv`. Observações dos analistas: banco SQLi
 ## Regras que não podem quebrar
 
 - **Só leitura no CRM.** `robo/sessao.py` cancela todo POST/PUT/PATCH/DELETE fora da lista `LEITURA_PERMITIDA` (o PowerCRM
-  usa POST até para ler). Gravação só no beta (`ROBO_MODO=teste`) ou no card de teste durante o clique em Salvar.
+  usa POST até para ler). Gravação só no beta (`ROBO_MODO=teste`), no card de teste durante o clique em Salvar, ou pela
+  mesa de revisão (`robo/gravar_crm.py`) **com o login da própria analista**, só dos campos que ela aprovou e só nos cards
+  liberados (`gravar_cards=` no `.env`; sem ele, só o card de teste `62qVR7BlEy`). Sem o login dela, nada é enviado.
 - Toda chamada de IA registra o custo (`robo/custo_ia.py`); modelo novo precisa entrar em `PRECOS`.
 - Toda leitura sem certeza vai para `incertezas.anotar(...)`.
 - FIPE: a do mês em que a cotação foi feita.
@@ -60,13 +62,97 @@ Incertezas: `robo/saida/incertezas.csv`. Observações dos analistas: banco SQLi
 ## Configuração (`.env` na raiz, fora do Git)
 
 `powercrm`, `login`, `password` (login automático do robô), `api_gpt`, `api_mistral`, `apigoogle`, `anthropic_api_key`,
-`admin_senha` (página /admin), opcionais `empresa`, `gpt_modelo`, `fipe_modelo`, `dolar`, `robo_modo`.
+`admin_senha` (página /admin), `fipe_api` (fipe.api.br), opcionais `gravar_cards` (fase 2: `todos` ou códigos), `empresa`, `gpt_modelo`, `fipe_modelo`, `dolar`, `robo_modo`.
 
 Dados que mudam e precisam ser atualizados à mão: `robo/regras/tabela_aceitacao_22-05-2026.txt`, `NOMES_ANALISTAS` em
 `robo/config.py` (analista nova sem nome ali → o robô abre os cards dela), as planilhas da raiz e o preço do `gpt-6-luna`
 em `robo/custo_ia.py` (marcado como não confirmado: conferir na fatura).
 
 ## Histórico de mudanças
+
+### 2026-12-17 · mesa de revisão fase 2: gravar no CRM com o login da analista · **branch `regras-por-empresa`, fora de produção**
+
+- Pedido: gravar no card os campos validados, "com uma trava no envio se não colocar e-mail e senha".
+  `robo/gravar_crm.py` + rotas `POST /api/revisao/crm/entrar|sair`, `POST /api/revisao/gravar`,
+  `GET /api/revisao/crm` (conectada?) e `GET /api/revisao/gravacao/<codigo>` (plano + andamento).
+- Login: a analista põe o e-mail e a senha DELA do PowerCRM na mesa de revisão; o robô entra num navegador sem janela,
+  escolhe a empresa do servidor e guarda só a sessão em `robo/saida/.../assistente/sessoes_crm/` (arquivo com hash da
+  empresa + nome da chave). A senha não é gravada nem aparece no log. "sair do CRM" apaga a sessão.
+- **Trava**: sem sessão dela o botão aparece "🔒 Gravar no CRM" e abre o login; o servidor recusa (403 `precisa_login`).
+  Sessão vencida no meio → apagada e pede login de novo. Card fora de `gravar_cards` → recusado (padrão: só
+  `62qVR7BlEy`). A sessão do robô (login do .env) nunca grava por aqui.
+- O que vai: ✓ certo em sugestão do robô (`pode_preencher`/`pode_trocar`) grava o valor do robô; ✎ corrigido grava o
+  valor da analista. Pendência, campo sem marca, valor mascarado ou igual ao card ficam de fora. Só campos de
+  `GRAVAVEIS` (contato, endereço, CNH, cor, motor, ano de fabricação, km, chassi, renavam); tabela, FIPE, modelo,
+  cidade/estado, placa, vencimento e afins ficam de fora ("mexe no preço ou na cotação: grave à mão").
+- Gravação: abre o card com a sessão dela, preenche aba por aba (Contato, depois Cotações; digitando nos campos com
+  máscara, como a demo), clica em Salvar com a porta da trava aberta só para pedidos que citam o card, fecha "Possível
+  duplicata" com Cancelar. Depois **abre o card de novo e confere** campo a campo. Tabela `gravacoes` no assistente.db
+  (quem, e-mail do CRM, antes, pedido, depois, resultado, detalhe).
+- Testado sem CRM: trava sem login (403), e-mail/senha vazios (400), card não liberado (403), plano (sugestão aprovada,
+  corrigido, campo de preço de fora), trava de envio 7/7 (GET e leitura passam; gravação só com o código do card e
+  durante o Salvar; DELETE e outro card bloqueados), telas no Chromium (botão travado, login, plano; 0 erros).
+  **Não testado: o login real e o Salvar no PowerCRM** (precisa da senha de uma analista: teste no card `62qVR7BlEy`).
+
+### 2026-12-17 · FIPE pela fipe.api.br (extensão 0.17.2) · **branch `regras-por-empresa`, fora de produção**
+
+- O Patrik conseguiu uma chave da fipe.api.br (`fipe_api=` no `.env`). `robo/fipe.py` pergunta a ela primeiro
+  (`https://fipe.parallelum.com.br/api/v2`, cabeçalho `X-Subscription-Token`) e devolve a resposta no formato do site
+  oficial, então o resto da conferência não mudou. Falhou (rede, limite, erro do servidor) → site oficial, com aviso no
+  log. "Não achou" no código FIPE do card ou no valor é confirmado no site oficial antes de virar DIVERGENTE; lista
+  vazia de modelos de um combustível vale como veio. Sem a chave: só o site oficial, como antes.
+- Mesmos códigos da FIPE (tabela do mês: 338 = outubro/2026; marca; código; ano-combustível) e meses antigos pelo
+  `reference`. Conferido contra o cache do site oficial: 40/40 valores, 6/6 listas de marcas, 15/15 listas de modelos e
+  os anos de 40 códigos iguais (muda só o rótulo, "2025" × "2025 Flex", que o robô não usa para decidir).
+- A fipe.api.br não tem o código de autenticação da FIPE: painel, demo e extensão mostram "fonte fipe.api.br" no lugar.
+- Limite visto nos cabeçalhos: 50 (`x-throttle-limit`); o site fala em 1.000 consultas/dia no plano grátis. O cache
+  (`fipe_cache.json`) segura a maior parte; ~10-20 consultas por card novo. Consulta por placa existe (alfa, 10/mês no
+  grátis) e não foi ligada.
+
+### 2026-12-17 · tema claro, visor de imagens e resumo com detalhe ao passar o mouse
+
+- Pedido: "cores ruins, tema claro, conferir melhor as imagens (zoom, giro), texto grande demais, resumo e detalhe no
+  mouse". O modo escuro automático saiu de `admin.html`, `assistente.html` e `painel.html` (agora sempre claro).
+- `robo/revisao.html` refeita: paleta clara neutra, letra 13 px, linhas compactas. Texto longo aparece cortado e o
+  completo surge ao passar o mouse (`data-dica`), assim como a nota e a fonte do robô (selo com ⓘ). Avisos e
+  conferência da lateral ficam numa linha cada, com o detalhe no mouse.
+- Visor de tela cheia (clicar no recorte ou em "🖼 fotos"): zoom na roda do mouse no ponto apontado, arrastar para
+  mover, duplo clique aproxima, botões − + ajustar 1:1 ⟲ ⟳ ‹ ›, teclas Esc ← → + - 0 1 r, contorno liga/desliga e a
+  tira com todas as fotos do card. Testado no Chromium do Playwright (zoom, giro, troca de foto, Esc; 0 erros no console).
+  Não testado num Chrome real.
+
+### 2026-12-17 · revisão do visual (extensão 0.17.1)
+
+- Pedido: "tudo mal formatado, com quebras de linha sem sentido". Revisado com print de todas as telas (Playwright,
+  antes × depois; o painel da extensão desenhado numa página que imita o card, com as chamadas desviadas ao servidor local).
+- Página inicial: código, data e resultado sem quebrar; "6 sugestões · R$ 0,11" (era "sugestão(ões) · 36 campo(s) ·
+  R$ 0,1121" em 3 linhas); atalhos para Mesa de revisão e Administração no topo.
+- Extensão: título do item numa linha só (o botão "ver no doc" empurrava a aba "Contato" para baixo), painel 370 → 400 px.
+- Mesa de revisão: cabeçalhos sem quebra, botões ✓/✎/⚠ numa linha; a coluna lateral (avisos, conferência) só fica ao
+  lado em tela ≥ 1700 px, abaixo da tabela no resto (cortava os botões em 1366 px).
+- Plurais escritos ("1 linha", "2 sugestões", "3 possíveis avarias") no lugar de "(s)/(ões)/(is)" em todas as telas.
+
+### 2026-12-17 · mesa de revisão `/revisao` (fase 1: não grava no CRM) · **branch `regras-por-empresa`, fora de produção**
+
+- Ideia do Patrik: cards com uma tag "IA" analisados sozinhos e conferidos **fora do CRM**, numa tela "antes → de onde
+  veio → depois"; a analista só corrige o que deu errado; daí sai a acurácia. Combinado em 3 fases: (1) tela de revisão,
+  sem gravar no CRM; (2) gravar no CRM os campos aprovados **com o login da própria analista** (cada uma tem o seu; o
+  mesmo login vale em ANCORE, Valle, BR Truck...; só e-mail e senha), guardando só a sessão e descartando a senha, e
+  relendo o card depois de salvar; HTTPS dispensado pelo Patrik (roda só na rede local); (3) pendências ligadas ao CRM.
+- Fase 1 feita: `robo/revisao.html` + `robo/revisao.py`, rotas `/revisao` e `/api/revisao/*` (cards, card, marcar,
+  acuracia, pendencias, exportar CSV). Entra com a chave da analista (a mesma da extensão). Por campo: ✓ certo,
+  ✎ corrigido (valor certo obrigatório), ⚠ pendência (motivo obrigatório), desfazer; pendência do card inteiro
+  (`campo = "_card"`); botão "marcar os 'confere' como certos". Linha mostra o **recorte** do documento em volta do
+  campo com o contorno (`contorno.recorte`, `&recorte=1` na `/api/imagem`); clicar abre o documento inteiro.
+- Banco: tabela `revisoes` no `assistente.db` (uma linha por marca, nunca apaga; vale a mais recente do campo naquela
+  análise = `pasta`). Acurácia = certos ÷ (certos + corrigidos), só da análise atual de cada card; pendência fica fora.
+  Por campo (com exemplos do erro), documento, situação dada pelo robô e analista.
+- Armadilha: o servidor roda como `__main__`; `import robo.assistente` dentro de outro módulo cria uma cópia vazia
+  (fila e índice vazios). `revisao.ligar(sys.modules[__name__])` no início do servidor resolve.
+- Falta da fase 1: a tag "IA" (o Patrik vai criar no CRM; depois ler o id de cada empresa, só leitura, e pôr no filtro
+  da análise automática). Testado: rotas com o servidor local (marcar, validações, acurácia, pendências, CSV) e a página
+  no Chromium do Playwright (lista com 37 cards, card com recortes, corrigir, zoom, acurácia; 0 erros no console).
+  As 3 marcas de teste foram apagadas do banco local. `testar_feedback` 36/36.
 
 ### 2026-12-16 · contorno de onde cada campo foi lido no documento (extensão 0.17.0) · **branch `regras-por-empresa`, fora de produção**
 

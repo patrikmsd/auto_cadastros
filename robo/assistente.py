@@ -804,7 +804,8 @@ def montar(pasta_card, r, codigo, segundos=None, custo=None):
         "campos": campos, "faltas": faltas, "avisos": avisos,
         "conferencia": [{"nome": NOMES.get(k, k), "status": s, "detalhe": d, "no_campo": k in ITEM_CAMPO} for k, (s, d) in r["itens"].items()],
         "fipe": {"status": fp.get("status"), "detalhe": fp.get("detalhe"), "mes": fp.get("mes"), "valor": oficial.get("Valor"),
-                 "modelo": oficial.get("Modelo"), "codigo": oficial.get("CodigoFipe"), "autenticacao": oficial.get("Autenticacao")},
+                 "modelo": oficial.get("Modelo"), "codigo": oficial.get("CodigoFipe"), "autenticacao": oficial.get("Autenticacao"),
+                 "fonte": oficial.get("Fonte") or ("site da FIPE" if oficial else "")},
         "vistoria": {"estado_geral": max((k for k in vistoria.get("estado_geral") or {} if k != "nao_da_para_avaliar"),
                                      key=vistoria["estado_geral"].get, default=""), "km": painel.get("km"), "luzes": painel.get("luzes"),
                      "vidros": vistoria.get("vidros_danos", []), "vidros_abertos": vistoria.get("vidros_abertos", []), "fotos_com_problema": vistoria.get("fotos_com_problema", []),
@@ -1725,6 +1726,8 @@ class Pedido(BaseHTTPRequestHandler):
             return self._enviar((Path(__file__).parent / "assistente.html").read_bytes(), "text/html")
         if self.path in ("/admin", "/admin/"):
             return self._enviar((Path(__file__).parent / "admin.html").read_bytes(), "text/html")
+        if self.path.split("?")[0] in ("/revisao", "/revisao/"):  # mesa de revisão: a página pede a chave da analista
+            return self._enviar((Path(__file__).parent / "revisao.html").read_bytes(), "text/html")
         if self.path.startswith("/api/admin/"):
             caminho, _, q = self.path.partition("?")
             return self._admin_get(caminho, q)
@@ -1759,6 +1762,8 @@ class Pedido(BaseHTTPRequestHandler):
                                     status=404)
             res.pop("_imagens", None)
             return self._enviar({**res, "empresa": config.EMPRESA_VISUAL})
+        if self.path.startswith("/api/revisao/"):
+            return self._revisao_get(self.path)
         m = re.match(r"^/api/tela/([\w-]+)/(\d+)$", self.path)
         if m:
             try:
@@ -1786,7 +1791,8 @@ class Pedido(BaseHTTPRequestHandler):
                 if campo and not q.get("mini"):
                     from . import contorno
 
-                    foto = contorno.desenhar(caminho, campo["caixa"], campo.get("rotulo") or "")
+                    foto = (contorno.recorte(caminho, campo["caixa"]) if q.get("recorte") else
+                            contorno.desenhar(caminho, campo["caixa"], campo.get("rotulo") or ""))
                     if foto:
                         return self._enviar(foto, "image/jpeg")
                 if q.get("mini"):
@@ -1794,6 +1800,55 @@ class Pedido(BaseHTTPRequestHandler):
                     if foto:
                         return self._enviar(foto, "image/jpeg")
                 return self._enviar(Path(caminho).read_bytes(), "image/jpeg" if caminho.lower().endswith((".jpg", ".jpeg")) else "image/png")
+        return self._enviar({"erro": "não encontrado"}, status=404)
+
+    def _gravacao_post(self, caminho, corpo, quem):
+        """Fase 2: login da analista no CRM e gravação dos campos aprovados. A senha só passa por gravar_crm.entrar."""
+        from . import gravar_crm
+
+        try:
+            dados = json.loads(corpo or b"{}")
+            if caminho == "/api/revisao/crm/entrar":
+                return self._enviar({"ok": True, **gravar_crm.entrar(quem, dados.get("email"), dados.get("senha"))})
+            if caminho == "/api/revisao/crm/sair":
+                gravar_crm.sair(quem)
+                return self._enviar({"ok": True, **gravar_crm.situacao(quem)})
+            codigo = re.sub(r"[^\w-]", "", str(dados.get("codigo") or ""))[:30]
+            return self._enviar({"ok": True, **gravar_crm.gravar(codigo, quem)})
+        except PermissionError as e:
+            return self._enviar({"erro": str(e)[:300], "precisa_login": "senha" in str(e)}, status=403)
+        except (ValueError, AttributeError, TypeError) as e:
+            return self._enviar({"erro": str(e)[:300]}, status=400)
+        except Exception as e:  # PowerCRM fora do ar, tela mudou...
+            return self._enviar({"erro": f"não deu certo: {str(e).splitlines()[0][:250] if str(e) else type(e).__name__}"}, status=502)
+
+    def _revisao_get(self, caminho):
+        from . import gravar_crm, revisao
+
+        quem = self._quem()
+        if caminho == "/api/revisao/crm":
+            return self._enviar(gravar_crm.situacao(quem))
+        m = re.match(r"^/api/revisao/gravacao/([\w-]+)$", caminho)
+        if m:
+            try:
+                res, _t, itens, pulados = gravar_crm.plano(m.group(1))
+            except ValueError as e:
+                return self._enviar({"erro": str(e)}, status=404)
+            return self._enviar({"plano": itens, "pulados": pulados, "liberado": gravar_crm.liberado(res["codigo"]),
+                                 "andamento": gravar_crm.andamento(res["codigo"])})
+
+        if caminho == "/api/revisao/cards":
+            return self._enviar({"empresa": config.EMPRESA_VISUAL, "cards": revisao.cards()})
+        if caminho == "/api/revisao/acuracia":
+            return self._enviar(revisao.acuracia())
+        if caminho == "/api/revisao/pendencias":
+            return self._enviar({"empresa": config.EMPRESA_VISUAL, "pendencias": revisao.pendencias()})
+        if caminho == "/api/revisao/exportar":
+            return self._enviar(revisao.exportar_csv(), "text/csv")
+        m = re.match(r"^/api/revisao/card/([\w-]+)$", caminho)
+        if m:
+            res = revisao.card(m.group(1))
+            return self._enviar(res) if res else self._enviar({"erro": "card não analisado"}, status=404)
         return self._enviar({"erro": "não encontrado"}, status=404)
 
     def do_POST(self):
@@ -1805,12 +1860,22 @@ class Pedido(BaseHTTPRequestHandler):
         quem = self._quem()
         if not quem:
             return self._proibido()
-        if self.path not in ("/api/analisar", "/api/observacao"):
+        if self.path not in ("/api/analisar", "/api/observacao", "/api/revisao/marcar", "/api/revisao/crm/entrar",
+                             "/api/revisao/crm/sair", "/api/revisao/gravar"):
             return self._enviar({"erro": "não encontrado"}, status=404)
         tamanho = int(self.headers.get("Content-Length", 0))
         if tamanho < 0 or tamanho > 200_000:
             return self._enviar({"erro": "grande demais"}, status=413)
         corpo = self.rfile.read(tamanho)
+        if self.path.startswith(("/api/revisao/crm/", "/api/revisao/gravar")):
+            return self._gravacao_post(self.path, corpo, quem)
+        if self.path == "/api/revisao/marcar":
+            from . import revisao
+
+            try:
+                return self._enviar({"ok": True, "marcas": revisao.marcar(json.loads(corpo), quem)})
+            except (ValueError, AttributeError, TypeError) as e:
+                return self._enviar({"erro": str(e)[:200]}, status=400)
         if self.path == "/api/observacao":
             try:
                 return self._enviar({"ok": True, "observacoes": observar(json.loads(corpo), quem)})
@@ -1902,6 +1967,11 @@ def main():
         return
     carregar_indice()
     preparar_banco()
+    from . import gravar_crm, revisao
+
+    revisao.ligar(sys.modules[__name__])
+    revisao.preparar()
+    gravar_crm.preparar_banco()
     if TRABALHOS:
         for t in TRABALHOS.values():  # o que estava rodando quando o servidor caiu
             if t.get("estado") in ("fila", "rodando"):
@@ -1922,6 +1992,7 @@ def main():
         print(f"   se as outras máquinas não conectarem: libere a porta {args.porta} no firewall desta máquina")
     print(f"Administração: http://{(ips_da_rede() or ['127.0.0.1'])[0] if rede else '127.0.0.1'}:{args.porta}/admin"
           + ("" if _senha_admin() else "  (DESLIGADA: coloque admin_senha= no .env)"))
+    print(f"Revisão (analistas): http://{(ips_da_rede() or ['127.0.0.1'])[0] if rede else '127.0.0.1'}:{args.porta}/revisao")
     print("Extensão: chrome://extensions → Modo do desenvolvedor → Carregar sem compactação → pasta extensao/")
     if not args.sem_navegador:
         webbrowser.open(f"http://127.0.0.1:{args.porta}")

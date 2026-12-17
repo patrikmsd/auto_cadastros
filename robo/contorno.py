@@ -128,3 +128,26 @@ def desenhar(caminho, caixa, legenda=""):
         cv2.rectangle(img, (x1, y - th - 6), (x1 + tw + 8, y + 6), (0, 0, 230), -1)
         cv2.putText(img, texto, (x1 + 4, y), cv2.FONT_HERSHEY_SIMPLEX, escala, (255, 255, 255), 2)
     return cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 88])[1].tobytes()
+
+
+def recorte(caminho, caixa, largura=420):
+    """Pedaço da foto em volta do campo (com o contorno), para a linha da mesa de revisão. JPEG ou None."""
+    img = ler_imagem(caminho)
+    if img is None:
+        return None
+    h, w = img.shape[:2]
+    x1, y1, x2, y2 = int(caixa[0] * w), int(caixa[1] * h), int(caixa[2] * w), int(caixa[3] * h)
+    alt = max(y2 - y1, 12)
+    # margem: 3 alturas em cima (o rótulo do campo costuma estar logo acima) e 2 embaixo; dos lados, metade da largura
+    mx = max((x2 - x1) // 2, alt * 3)
+    cx1, cy1, cx2, cy2 = max(0, x1 - mx), max(0, y1 - 3 * alt), min(w, x2 + mx), min(h, y2 + 2 * alt)
+    pedaco = img[cy1:cy2, cx1:cx2].copy()
+    grossura = max(2, round(alt / 10))
+    camada = pedaco.copy()
+    cv2.rectangle(camada, (x1 - cx1, y1 - cy1), (x2 - cx1, y2 - cy1), (0, 220, 255), -1)
+    pedaco = cv2.addWeighted(camada, 0.25, pedaco, 0.75, 0)
+    cv2.rectangle(pedaco, (x1 - cx1, y1 - cy1), (x2 - cx1, y2 - cy1), (0, 0, 230), grossura)
+    escala = largura / max(pedaco.shape[1], 1)
+    if escala < 1:
+        pedaco = cv2.resize(pedaco, (largura, max(1, int(pedaco.shape[0] * escala))), interpolation=cv2.INTER_AREA)
+    return cv2.imencode(".jpg", pedaco, [cv2.IMWRITE_JPEG_QUALITY, 85])[1].tobytes()

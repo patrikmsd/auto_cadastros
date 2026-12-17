@@ -583,7 +583,7 @@ def _main():
             linha("Busca pelo modelo", f"card sem código FIPE válido: '{mp['nome_no_card']}' → mais próximos: "
                                        + "; ".join(f"{x['modelo']} ({x['semelhanca']:.0%})" for x in mp["ranking"][:3]))
         linha("FIPE oficial", f"{o['CodigoFipe']} · {o['Modelo']} {o['AnoModelo']} {o['Combustivel']} · {o['Valor']} "
-                              f"({conf_fipe['mes']}) · autenticação {o['Autenticacao']}")
+                              f"({conf_fipe['mes']}) · " + (f"autenticação {o['Autenticacao']}" if o.get('Autenticacao') else f"fonte {o.get('Fonte', '')}"))
         pv = conf_fipe["provas"]
         linha("Provas do carro", " · ".join(x for x in (pv["crlv_modelo"] and f"CRLV {pv['crlv_modelo']}",
                                                         pv["cilindrada"] and f"{pv['cilindrada']}cc", pv["combustivel"], pv["cambio"],

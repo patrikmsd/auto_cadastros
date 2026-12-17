@@ -1,4 +1,7 @@
-"""FIPE oficial (veiculos.fipe.org.br): o modelo do card bate com o carro, com certeza?
+"""FIPE oficial: o modelo do card bate com o carro, com certeza?
+
+Fonte: fipe.api.br (chave fipe_api no .env; mesmos códigos e valores da FIPE) e, se ela falhar, o site oficial
+veiculos.fipe.org.br. Sem a chave, só o site oficial, como antes.
 
 Vale a tabela do MÊS EM QUE A COTAÇÃO FOI FEITA (campo "criado em" do card), não a do mês atual.
 1. card × FIPE: o código do card existe para o ano, o nome do modelo é o mesmo e o valor é o daquele mês.
@@ -21,6 +24,7 @@ import re
 import threading
 import time
 import unicodedata
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime
@@ -28,6 +32,9 @@ from datetime import datetime
 from . import analisar_fotos, config, gpt
 
 API = "https://veiculos.fipe.org.br/api/veiculos/"
+API_NOVA = "https://fipe.parallelum.com.br/api/v2"  # fipe.api.br (chave fipe_api no .env)
+CHAVE_API_NOVA = config.ENV.get("fipe_api", "").strip()
+TIPO_API = {1: "cars", 2: "motorcycles", 3: "trucks"}
 CACHE = config.PASTA_SAIDA / "fipe_cache.json"
 MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"]
 TIPO = {1: "carro", 2: "moto", 3: "caminhao"}
@@ -49,6 +56,87 @@ def _norm(t):
     return " ".join(texto.split())
 
 
+class NaoAchou(Exception):
+    """A API nova respondeu 404: o que ela devolveria no formato do site oficial vai junto."""
+
+    def __init__(self, resposta):
+        super().__init__("não encontrado na fipe.api.br")
+        self.resposta = resposta
+
+
+def _api_nova(endpoint, dados):
+    """Mesma pergunta do site oficial feita à fipe.api.br, com a resposta no formato do site oficial.
+
+    Os códigos (tabela do mês, marca, modelo, código FIPE, ano-combustível) são os mesmos da FIPE oficial: conferido em
+    17/12/2026 contra as respostas guardadas no cache. A fipe.api.br não tem o código de autenticação da FIPE."""
+    ref = dados.get("codigoTabelaReferencia")
+    tipo = TIPO_API.get(int(dados.get("codigoTipoVeiculo") or {"moto": 2, "caminhao": 3}.get(dados.get("tipoVeiculo"), 1)), "cars")
+    if endpoint == "ConsultarTabelaDeReferencia":
+        caminho, vazio = "/references", []
+    elif endpoint == "ConsultarMarcas":
+        caminho, vazio = f"/{tipo}/brands", []
+    elif endpoint == "ConsultarAnoModeloPeloCodigoFipe":
+        caminho, vazio = f"/{tipo}/{dados['modeloCodigoExterno']}/years", []
+    elif endpoint == "ConsultarModelosAtravesDoAno":
+        caminho, vazio = f"/{tipo}/brands/{dados['codigoMarca']}/years/{dados['ano']}/models", []
+    elif endpoint == "ConsultarValorComTodosParametros":
+        ano = f"{dados['anoModelo']}-{dados['codigoTipoCombustivel']}"
+        caminho = (f"/{tipo}/{dados['modeloCodigoExterno']}/years/{ano}" if dados.get("tipoConsulta") == "codigo" else
+                   f"/{tipo}/brands/{dados['codigoMarca']}/models/{dados['codigoModelo']}/years/{ano}")
+        vazio = {"codigo": "0", "erro": "nadaencontrado"}
+    else:
+        raise ValueError(f"pergunta {endpoint} sem tradução para a fipe.api.br")
+    url = API_NOVA + caminho + (f"?reference={ref}" if ref else "")
+    pedido = urllib.request.Request(url, headers={"X-Subscription-Token": CHAVE_API_NOVA, "User-Agent": "robo-cadastro"})
+    try:
+        r = json.loads(urllib.request.urlopen(pedido, timeout=20).read())
+    except urllib.error.HTTPError as e:
+        if e.code in (400, 404):
+            raise NaoAchou(vazio) from e
+        raise
+    if endpoint == "ConsultarTabelaDeReferencia":
+        return [{"Codigo": int(t["code"]), "Mes": t["month"]} for t in r]
+    if endpoint == "ConsultarValorComTodosParametros":
+        return {"Valor": r["price"], "Marca": r["brand"], "Modelo": r["model"], "AnoModelo": r["modelYear"],
+                "Combustivel": r["fuel"], "CodigoFipe": r["codeFipe"], "MesReferencia": r["referenceMonth"],
+                "TipoVeiculo": r.get("vehicleType"), "SiglaCombustivel": r.get("fuelAcronym"),
+                "Autenticacao": "", "Fonte": "fipe.api.br"}
+    return [{"Label": x["name"], "Value": x["code"]} for x in r]
+
+
+def _site_oficial(endpoint, dados):
+    pedido = urllib.request.Request(API + endpoint, data=urllib.parse.urlencode(dados).encode(), headers={
+        "Content-Type": "application/x-www-form-urlencoded", "Referer": "https://veiculos.fipe.org.br/",
+        "User-Agent": "Mozilla/5.0"})
+    for tentativa in range(3):  # etapa obrigatória: insiste antes de desistir
+        try:
+            return json.loads(urllib.request.urlopen(pedido, timeout=30).read())
+        except Exception:
+            if tentativa == 2:
+                raise
+            time.sleep(3 * (tentativa + 1))
+
+
+def _consultar(endpoint, dados):
+    """fipe.api.br primeiro (com chave no .env); se ela falhar ou não achar, o site oficial da FIPE.
+
+    "Não achou" no código do card é confirmado no site oficial antes de valer (código ausente vira DIVERGENTE no card);
+    lista vazia de modelos de um combustível é normal e vale como veio."""
+    if CHAVE_API_NOVA:
+        try:
+            return _api_nova(endpoint, dados)
+        except NaoAchou as e:
+            if endpoint == "ConsultarModelosAtravesDoAno" or dados.get("tipoConsulta") == "tradicional":
+                return e.resposta
+            try:
+                return _site_oficial(endpoint, dados)
+            except Exception:
+                return e.resposta
+        except Exception as e:
+            print(f"  [fipe] fipe.api.br falhou em {endpoint} ({type(e).__name__}: {e}); usando o site oficial", flush=True)
+    return _site_oficial(endpoint, dados)
+
+
 def _post(endpoint, dados):
     global _cache
     with _TRAVA_CACHE:
@@ -56,17 +144,7 @@ def _post(endpoint, dados):
             _cache = json.loads(CACHE.read_text(encoding="utf-8")) if CACHE.exists() else {}
     chave = endpoint + "?" + urllib.parse.urlencode(sorted(dados.items()))
     if chave not in _cache:
-        pedido = urllib.request.Request(API + endpoint, data=urllib.parse.urlencode(dados).encode(), headers={
-            "Content-Type": "application/x-www-form-urlencoded", "Referer": "https://veiculos.fipe.org.br/",
-            "User-Agent": "Mozilla/5.0"})
-        for tentativa in range(3):  # etapa obrigatória: insiste antes de desistir
-            try:
-                resposta = json.loads(urllib.request.urlopen(pedido, timeout=30).read())
-                break
-            except Exception:
-                if tentativa == 2:
-                    raise
-                time.sleep(3 * (tentativa + 1))
+        resposta = _consultar(endpoint, dados)
         if endpoint == "ConsultarTabelaDeReferencia":
             return resposta  # muda todo mês: não guarda
         with _TRAVA_CACHE:
