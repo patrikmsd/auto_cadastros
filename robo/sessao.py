@@ -140,6 +140,58 @@ def _esperar_login(ctx, minutos=15, empresa=None):
     raise SystemExit(f"Login não concluído em {minutos:g} minutos.")
 
 
+def empresa_aberta(page, segundos=15):
+    """window.currentCompanyId da aba (ANCORE 147, VALLE 967), como texto; None se a página não disser em `segundos`
+    (logo depois do domcontentloaded a variável ainda pode não existir)."""
+    fim = time.time() + segundos
+    while True:
+        try:
+            valor = page.evaluate("window.currentCompanyId ?? window.powercrmTenantId ?? null")
+        except Exception:  # navegando: tenta de novo
+            valor = None
+        if valor not in (None, ""):
+            return str(valor)
+        if time.time() >= fim:
+            return None
+        page.wait_for_timeout(500)
+
+
+def garantir_empresa(page, empresa=None, id_esperado=None):
+    """Confere se o CRM abriu na empresa deste servidor e, se não, troca pela tela /internal/changeCompany.
+
+    18/12/2026: a sessão da Valle venceu, o login automático entrou SEM passar pela tela "selecione a empresa" (o
+    PowerCRM caiu direto na ANCORE, a última usada pelo mesmo login) e o servidor da Valle passou a buscar os cards
+    no funil da ANCORE: todo pedido deu "nenhum card encontrado". Devolve True se trocou de empresa (é preciso
+    salvar a sessão de novo). Sem id esperado (servidor sem --empresa) não confere nada."""
+    empresa = empresa or EMPRESA
+    id_esperado = id_esperado or config.EMPRESA_VISUAL.get("id_crm")
+    if not id_esperado:
+        return False
+    atual = empresa_aberta(page)
+    if atual == id_esperado:
+        return False
+    print(f"   CRM aberto na empresa {atual}, não na {id_esperado} ({empresa}): trocando de empresa", flush=True)
+    page.goto(f"{config.BASE_URL}/internal/changeCompany", wait_until="domcontentloaded", timeout=60_000)
+    page.get_by_text(empresa, exact=True).first.click(timeout=20_000)
+    fim = time.time() + 60
+    while time.time() < fim:
+        aba = next((a for a in page.context.pages if "/company/" in a.url), None)
+        if aba and empresa_aberta(aba, segundos=2) == id_esperado:
+            if aba is not page:  # a escolha abriu outra aba: segue nela
+                page.goto(aba.url, wait_until="domcontentloaded", timeout=60_000)
+            break
+        page.wait_for_timeout(1000)
+    if "/company/" not in page.url:
+        page.goto(f"{config.BASE_URL}/company/dashboard", wait_until="domcontentloaded", timeout=60_000)
+        page.wait_for_timeout(2000)
+    atual = empresa_aberta(page)
+    if atual != id_esperado:
+        raise SystemExit(f"O PowerCRM continua na empresa {atual} depois de escolher {empresa} ({id_esperado}): "
+                         "o login do robô tem acesso a ela?")
+    print(f"   empresa trocada: {empresa}", flush=True)
+    return True
+
+
 def tem_credenciais():
     return bool(config.ENV.get("login") and config.ENV.get("password"))
 
@@ -228,6 +280,11 @@ def _abrir(playwright, headless=True, login_automatico=False, _sem_janela_tentad
             print(">>> Aguardando o login (selecionar a empresa, se pedir). Até 15 minutos. Não feche a janela.", flush=True)
             page = _esperar_login(ctx, empresa=EMPRESA if automatico else None)
         page.wait_for_timeout(3000)
+        garantir_empresa(page)
+        config.PASTA_SESSAO.mkdir(parents=True, exist_ok=True)
+        ctx.storage_state(path=str(estado))
+        print(f"Sessão salva em {estado}")
+    elif garantir_empresa(page):  # sessão salva aberta na empresa errada (de antes desta conferência)
         config.PASTA_SESSAO.mkdir(parents=True, exist_ok=True)
         ctx.storage_state(path=str(estado))
         print(f"Sessão salva em {estado}")
