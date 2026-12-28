@@ -1,13 +1,14 @@
 // Assistente de conferência dentro do PowerCRM: quando um card está aberto, mostra o que o robô encontrou.
 // Nunca clica em Salvar, Atender, Aprovar ou Reprovar: "preencher" só digita o valor na tela; quem salva é o analista.
 (() => {
-  const TEXTO = {ok: "confere", sugerido: "sugestão da IA", conferir: "conferir", diverge: "diverge", preenchido: "preenchido pela IA · falta salvar"};
-  const SIT = {OK: ["ok", "OK"], VERIFICAR: ["conferir", "Verificar"], DIVERGENTE: ["diverge", "Divergente"]};
+  // "confere" e "conferir" se confundiam (EEW2849: e-mail vazio "conferir" foi lido como "está correto"): são "certo" e "precisa olhar"
+  const TEXTO = {ok: "certo", sugerido: "sugestão da IA", conferir: "precisa olhar", diverge: "diverge", preenchido: "preenchido pela IA · falta salvar"};
+  const SIT = {OK: ["ok", "OK"], VERIFICAR: ["conferir", "Precisa olhar"], DIVERGENTE: ["diverge", "Divergente"]};
   const STATUS_ITEM = {OK: "ok", ALERTA: "conferir", NAO_VERIFICAVEL: "conferir", DIVERGENTE: "diverge"};
 
   let codigo = null, res = null, servidor = null, minimizado = false, raiz = null, popoverDe = null;
   let preenchidos = {};  // nome do campo → {valor posto, valor que estava antes}
-  let errados = {};      // nome do campo → o analista marcou a sugestão/conferência como errada
+  let errados = {};      // nome do campo → "robo" (o robô errou) ou "card" (o robô acertou: o card é que estava errado)
   let rascunho = "";     // texto da observação ainda não enviado (sobrevive aos redesenhos do painel)
   let retornoAberto = false, enviando = false;  // caixa "o que está errado" no rodapé do painel
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
@@ -22,7 +23,7 @@
   }));
   const etiqueta = () => empresaSrv ? `<span class="empresa" style="background:${esc(empresaSrv.cor)}" title="${esc(empresaSrv.nome)}">${esc(empresaSrv.rotulo)}</span>` : "";
   const visivel = el => el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
-  // preenchido agora > o que a tela mostra ao vivo (sugestão que já está no campo vira "confere") > o que o servidor disse
+  // preenchido agora > o que a tela mostra ao vivo (sugestão que já está no campo vira "certo") > o que o servidor disse
   const estadoDe = c => c.nome in preenchidos ? "preenchido" : (c._vivo || c.status);
 
   // o card aberto é o modal com "ID: <código>" no topo (o aviso de duplicata também é modal, mas não tem ID)
@@ -62,7 +63,29 @@
     : el.tagName === "BUTTON" ? el.textContent.trim() : el.value;
   const vazio = el => /^(selecione.*|não informado|nenhum.*|)$/i.test(valorDe(el).trim());
   const letras = t => so(t).split("").sort().join("");
-  const bate = (el, c) => el.multiple ? letras(valorDe(el)) === letras(c.encontrado) : so(valorDe(el)) === so(c.encontrado);
+  // nome do associado e troca de formato (José → JOSE, Alcool/Gasolina → Flex): letra por letra, acento e minúscula contam
+  const igual = (el, c, valor) => c.nome === "clntFullName" || c.substitui ? valorDe(el).trim() === String(valor ?? "").trim()
+    : el.multiple ? letras(valorDe(el)) === letras(valor) : so(valorDe(el)) === so(valor);
+  const bate = (el, c) => igual(el, c, c.encontrado);
+  // o que mostrar como "no card": a tela de agora, onde o robô consegue ler o campo; senão o que a análise trouxe
+  const noCard = c => c._tela !== undefined && (c.da_tela || !c.atual) ? c._tela : c.atual;
+  const semValor = c => !c.encontrado || /^(não encontrado|não lido|número de enfeite|e-mail vazio)/.test(c.encontrado);
+
+  // O que está na tela AGORA muda o estado que o servidor deu na hora da análise. null = vale o do servidor
+  function aoVivo(c, el) {
+    c._vazio = false;
+    if (c.status === "ok") {  // estava certo, mas o campo ficou vazio na tela: campo vazio nunca é "certo"
+      c._vazio = !!c.da_tela && vazio(el);
+      return c._vazio ? "conferir" : null;
+    }
+    if (semValor(c)) return null;
+    if (bate(el, c)) return so(c.encontrado) !== so(c.atual) || c.substitui ? "ok" : null;  // alguém já pôs o valor certo
+    if (c.status !== "sugerido") return null;
+    // vazio, ou ainda como estava na análise ("...", "S/N", nome sem CAIXA ALTA): continua sugestão. Uma leitura só não entra no "Preencher tudo"
+    if (vazio(el) || c.atual && igual(el, c, c.atual)) return c.prova === false ? "conferir" : null;
+    // outro_valor: o servidor diz que outro valor não é erro (ex.: outro dia de vencimento = precisa olhar, não diverge)
+    return c.outro_valor || (c.prova === false || c.substitui ? "conferir" : "diverge");
+  }
 
   // ---------------- ciclo: acompanha qual card está aberto ----------------
   function ciclo() {
@@ -103,14 +126,16 @@
 
   // ---------------- selos, valor fantasma e brilho nos campos ----------------
   function marcarCampos(modal) {
+    let mudou = false;
     for (const c of res.campos) {
       const el = acharCampo(modal, c);
       if (!el) continue;
       const v = visualDe(el);
-      // sugestão que alguém já pôs no campo: confere (verde); outro valor no campo: diverge
-      // outro_valor: o servidor diz que outro valor não é erro (ex.: outro dia de vencimento = conferir, não diverge)
-      if (c.status === "sugerido" && !(c.nome in preenchidos)) c._vivo = vazio(el) ? null : bate(el, c) ? "ok" : (c.outro_valor || "diverge");
+      const era = estadoDe(c);
+      c._tela = vazio(el) ? "" : valorDe(el).trim();
+      if (!(c.nome in preenchidos)) c._vivo = aoVivo(c, el);
       const estado = estadoDe(c);
+      mudou ||= era !== estado;
       const caixa = v.closest(".form-group, [class*='col-']") || v.parentElement;
       let selo = caixa.querySelector(`:scope > .asx-selo[data-campo="${c.nome}"]`);
       if (!selo) {
@@ -123,8 +148,8 @@
         });
         caixa.appendChild(selo);
       }
-      const texto = (estado === "conferir" && /^não encontrado/.test(c.encontrado) ? "não encontrado" : TEXTO[estado]) +
-                    (errados[c.nome] ? " · marcado errado" : "");
+      const texto = (c._vazio && estado === "conferir" ? "vazio" : estado === "conferir" && /^não encontrado/.test(c.encontrado) ? "não encontrado"
+                     : TEXTO[estado]) + ({robo: " · robô errou", card: " · card estava errado"}[errados[c.nome]] || "");
       if (selo.dataset.estado !== estado || selo.textContent !== texto) {
         selo.className = `asx-selo asx-${estado}`;
         selo.dataset.estado = estado;
@@ -137,6 +162,7 @@
       sobrepor(v, c, "asx-moldura", {sugerido: "asx-anima", preenchido: "asx-feito", ok: "asx-certo"}[estado] || "", -3);
       sobrepor(v, c, "asx-fantasma", estado === "sugerido" && vazio(el) ? "asx-mostra" : "", 1, c.encontrado);
     }
+    if (mudou) desenhar();  // o painel acompanha a tela (campo que alguém preencheu, corrigiu ou esvaziou)
   }
 
   // camada por cima do campo (não mexe no valor real): moldura e valor sugerido "fantasma"
@@ -158,10 +184,10 @@
   }
 
   // ---------------- preencher (só a tela; o analista salva) ----------------
-  function preencher(c, silencioso = false) {
+  function preencher(c, silencioso = false, valor = c.encontrado) {
     const el = campoNaTela(c);
     if (!el) { if (!silencioso) aviso(`Abra a aba ${c.aba} do card para preencher ${c.rotulo}.`); return false; }
-    const antes = valorDe(el), valor = c.encontrado;
+    const antes = valorDe(el);
     if (el.tagName === "SELECT" && el.multiple) {
       marcarMultipla(el, valor);
     } else if (el.tagName === "SELECT") {
@@ -179,8 +205,9 @@
     preenchidos[c.nome] = {valor: valorDe(el), antes};
     if (!silencioso) {
       fecharPopover();
-      aviso(bate(el, c) ? `${c.rotulo} preenchido. Confira e clique em Salvar.`
-        : `${c.rotulo}: a tela ficou "${valorDe(el)}" (esperado "${valor}"). Confira antes de salvar.`, bate(el, c));
+      const ficou = igual(el, c, valor);
+      aviso(ficou ? `${c.rotulo} preenchido. Confira e clique em Salvar.`
+        : `${c.rotulo}: a tela ficou "${valorDe(el)}" (esperado "${valor}"). Confira antes de salvar.`, ficou);
       atualizarTudo();
     }
     return true;
@@ -208,8 +235,10 @@
     }
   }
 
+  const paraPreencher = () => res ? res.campos.filter(c => estadoDe(c) === "sugerido" && c.pode_preencher && errados[c.nome] !== "robo") : [];
+
   function preencherTudo() {
-    const fila = res.campos.filter(c => estadoDe(c) === "sugerido" && c.pode_preencher && !errados[c.nome]);
+    const fila = paraPreencher();
     const feitos = fila.filter(c => preencher(c, true));
     const outras = [...new Set(fila.filter(c => !(c.nome in preenchidos)).map(c => c.aba))];
     aviso(`${feitos.length === 1 ? "1 campo preenchido" : `${feitos.length} campos preenchidos`}. Confira e clique em Salvar.` +
@@ -248,14 +277,14 @@
     if (enviando) return;
     const texto = (raiz.getElementById("obs")?.value ?? rascunho).trim();
     const marcados = res.campos.filter(c => errados[c.nome]);
-    if (!texto && !marcados.length) return aviso("Marque algum item como errado ou escreva o que estava errado.");
+    if (!texto && !marcados.length) return aviso("Marque algum item ou escreva o que estava errado.");
     enviando = true;
     desenhar();
     let r;
     try {
       r = await pedir({tipo: "observacao", dados: {
         codigo: res.codigo, placa: res.placa, texto,
-        campos_errados: marcados.map(c => ({nome: c.nome, rotulo: c.rotulo, status: c.status, sugerido: c.encontrado, no_card: c.atual})),
+        campos_errados: marcados.map(c => ({nome: c.nome, rotulo: c.rotulo, status: c.status, sugerido: c.encontrado, no_card: noCard(c), quem: errados[c.nome]})),
         preenchidos: Object.fromEntries(Object.entries(preenchidos).map(([k, v]) => [k, v.valor])),
       }});
     } finally {
@@ -318,9 +347,14 @@
         max: () => { minimizado = false; desenhar(); },
         ir: () => irAoCampo(c),
         por: () => preencher(c),
+        formatar: () => preencher(c, false, c.formatado),
         tudo: preencherTudo,
         desfazer: () => desfazer(c),
-        errado: () => { errados[c.nome] = !errados[c.nome]; atualizarTudo(); if (popoverDe) abrirPopover(c, popoverDe, true); },
+        errado: () => {
+          errados[c.nome] = errados[c.nome] === b.dataset.quem ? "" : b.dataset.quem;
+          atualizarTudo();
+          if (popoverDe) abrirPopover(c, popoverDe, true);
+        },
         observar: enviarObservacao,
         retorno: () => { retornoAberto = true; desenhar(); raiz.getElementById("obs")?.focus(); },
         "retorno-fechar": () => { retornoAberto = false; desenhar(); },
@@ -362,22 +396,25 @@
       c.foto ? `<button data-acao="foto" data-nome="${esc(c.nome)}" data-rotulo="${esc(c.foto)}"${c.caixa ? ` class="contorno" title="abre o documento com o lugar de onde o valor foi lido contornado"` : ""}>${c.caixa ? "ver no doc" : "foto"}</button>` : "",
       estado === "preenchido" ? `<button data-acao="desfazer" data-nome="${esc(c.nome)}">desfazer</button>` : "",
       c.pode_preencher && c.encontrado && estado === "sugerido" ? `<button class="pri" data-acao="por" data-nome="${esc(c.nome)}">preencher</button>` : "",
-      // card com valor diferente do documento (endereço): troca na tela pelo do documento; o analista confere e salva
-      c.pode_trocar && (estado === "conferir" || estado === "diverge") ? `<button class="pri" data-acao="por" data-nome="${esc(c.nome)}" title="troca o que está no card pelo valor do documento (só na tela; você salva)">usar o do documento</button>` : "",
+      // valor diferente do card, ou lido uma vez só: só entra com o clique no próprio campo; o analista confere e salva
+      (c.pode_trocar || c.pode_preencher) && !semValor(c) && !c._vazio && (estado === "conferir" || estado === "diverge") ? `<button class="pri" data-acao="por" data-nome="${esc(c.nome)}" title="põe o valor encontrado no campo (só na tela; você confere e salva)">${c.pode_trocar && c.atual ? "usar o do documento" : "usar este valor"}</button>` : "",
+      c.formatado && estado !== "preenchido" ? `<button data-acao="formatar" data-nome="${esc(c.nome)}" title="${esc(c.formatado)}">pôr em CAIXA ALTA</button>` : "",
     ].join("");
+    const quem = [["robo", "o robô errou"], ...(["diverge", "conferir"].includes(estado) || c.substitui ? [["card", "o card estava errado"]] : [])];
     const valor = estado === "sugerido" || estado === "preenchido" ? `<div class="valor">${esc(estado === "preenchido" ? preenchidos[c.nome].valor : c.encontrado)}</div>`
-      : estado === "ok" ? "" : `<div class="de-para"><span>no card: <b>${esc(c.atual || "(vazio)")}</b></span>${c.encontrado ? `<span>encontrado: <b>${esc(c.encontrado)}</b></span>` : ""}</div>`;
-    return `<div class="item ${estado}${errados[c.nome] ? " errado" : ""}"><div class="linha"><span class="rot" title="${esc(c.rotulo)} · aba ${esc(c.aba)}"><i></i>${esc(c.rotulo)} <small>${esc(c.aba)}</small></span>
+      : estado === "ok" ? "" : c._vazio ? `<div class="de-para"><span>o campo está <b>vazio</b> na tela · na análise estava: <b>${esc(c.atual)}</b></span></div>`
+      : `<div class="de-para"><span>no card: <b>${esc(noCard(c) || "(vazio)")}</b></span>${c.encontrado ? `<span>encontrado: <b>${esc(c.encontrado)}</b></span>` : ""}</div>`;
+    return `<div class="item ${estado}${errados[c.nome] === "robo" ? " errado" : ""}"><div class="linha"><span class="rot" title="${esc(c.rotulo)} · aba ${esc(c.aba)}"><i></i>${esc(c.rotulo)} <small>${esc(c.aba)}</small></span>
       <span class="botoes">${botoes}</span></div>${valor}<div class="fonte">${esc(c.fonte)}</div>
       ${c.nota ? `<details><summary>${esc(c.nota.slice(0, 90))}${c.nota.length > 90 ? "…" : ""}</summary>${esc(c.nota)}</details>` : ""}
-      <label class="marca"><input type="checkbox" data-acao="errado" data-nome="${esc(c.nome)}" ${errados[c.nome] ? "checked" : ""}> está errado</label></div>`;
+      <div class="marcas">${quem.map(([q, t]) => `<label class="marca ${q}"><input type="checkbox" data-acao="errado" data-quem="${q}" data-nome="${esc(c.nome)}" ${errados[c.nome] === q ? "checked" : ""}> ${t}</label>`).join("")}</div></div>`;
   }
 
   function desenhar() {
     if (!raiz) montarRaiz();
     const p = raiz.getElementById("painel");
     if (!codigo) { p.innerHTML = ""; fecharPopover(); return; }
-    const faltam = res ? res.campos.filter(c => estadoDe(c) === "sugerido" && c.pode_preencher && !errados[c.nome]) : [];
+    const faltam = paraPreencher();
     if (minimizado) {
       p.innerHTML = `<button class="bolha" data-acao="max">Assistente ${etiqueta()} · ${esc(res?.placa || codigo)}${faltam.length ? ` · ${faltam.length} para preencher` : ""}</button>`;
       return;
@@ -400,13 +437,13 @@
       const gerais = res.conferencia.filter(i => i.status !== "OK" && !i.no_campo);  // o que não tem campo na tela (mensalidade, fotos...)
       const v = res.vistoria, f = res.fipe, obs = res.observacoes || [];
       corpo = `
-        <div class="contagem">${pill("sugerido", `${sug.length} para preencher`)}${pill("preenchido", `${pre.length} ${pre.length === 1 ? "preenchido" : "preenchidos"}`)}${pill("diverge", `${div.length} diverge`)}${pill("conferir", `${conf.length} conferir`)}${pill("ok", `${ok.length} confere`)}</div>
+        <div class="contagem">${pill("sugerido", `${sug.length} para preencher`)}${pill("preenchido", `${pre.length} ${pre.length === 1 ? "preenchido" : "preenchidos"}`)}${pill("diverge", `${div.length} ${div.length === 1 ? "diverge" : "divergem"}`)}${pill("conferir", `${conf.length} para olhar`)}${pill("ok", `${ok.length} ${ok.length === 1 ? "certo" : "certos"}`)}</div>
         ${(res.avisos || []).map(t => `<div class="alerta">${esc(t)}</div>`).join("")}
         ${pre.length ? `<div class="salvar">${pre.length === 1 ? "1 campo preenchido" : `${pre.length} campos preenchidos`} pela IA na tela. <b>Confira e clique em Salvar.</b> O robô não salva.</div>` : ""}
         ${sug.length ? `<h3>Para preencher</h3>${sug.map(itemCampo).join("")}` : ""}
         ${pre.length ? `<h3>Preenchidos pela IA (falta salvar)</h3>${pre.map(itemCampo).join("")}` : ""}
         ${div.length ? `<h3>Divergências</h3>${div.map(itemCampo).join("")}` : ""}
-        ${conf.length ? `<h3>Para conferir</h3>${conf.map(itemCampo).join("")}` : ""}
+        ${conf.length ? `<h3>Precisa olhar</h3>${conf.map(itemCampo).join("")}` : ""}
         ${gerais.length ? `<h3>Conferência geral</h3>${gerais.map(i => `<div class="item ${STATUS_ITEM[i.status]}"><div class="rot"><i></i>${esc(i.nome)}</div>
             <details><summary>${esc(i.detalhe.slice(0, 110))}${i.detalhe.length > 110 ? "…" : ""}</summary>${esc(i.detalhe)}</details></div>`).join("")}` : ""}
         ${f && f.valor ? `<h3>FIPE oficial · ${esc(f.mes)}</h3><div class="item ${STATUS_ITEM[f.status] || "conferir"}"><div class="rot"><i></i>${esc(f.modelo)}</div>
@@ -414,9 +451,9 @@
         ${v || res.fotos?.length ? resumoFotos(v) : ""}
         ${res.incertezas.length ? `<details class="bloco"><summary>${res.incertezas.length} informação(ões) sem certeza</summary>${res.incertezas.map(x =>
             `<div class="item conferir"><div class="rot"><i></i>${esc(x.campo)}: ${esc(x.valor || "-")}</div><div class="fonte">${esc(x.motivo)} · ${esc(x.fonte)}</div></div>`).join("")}</details>` : ""}
-        ${ok.length ? `<details class="bloco"><summary>${ok.length === 1 ? "1 campo conferido e batendo" : `${ok.length} campos conferidos e batendo`}</summary>${ok.map(itemCampo).join("")}</details>` : ""}
+        ${ok.length ? `<details class="bloco"><summary>${ok.length === 1 ? "1 campo certo" : `${ok.length} campos certos`}</summary>${ok.map(itemCampo).join("")}</details>` : ""}
         ${obs.length ? `<details class="bloco"><summary>${obs.length} observação(ões) já enviada(s) deste card</summary>${obs.map(o =>
-            `<div class="anterior"><b>${esc(o.analista || "sem nome")}</b> · ${esc(o.data_hora)}<br>${esc(o.texto)}${o.campos_errados?.length ? `<br><small>errados: ${esc(o.campos_errados.map(x => x.rotulo).join(", "))}</small>` : ""}</div>`).join("")}</details>` : ""}
+            `<div class="anterior"><b>${esc(o.analista || "sem nome")}</b> · ${esc(o.data_hora)}<br>${esc(o.texto)}${o.campos_errados?.length ? `<br><small>marcados: ${esc(o.campos_errados.map(x => x.rotulo + (x.quem === "card" ? " (o card estava errado)" : "")).join(", "))}</small>` : ""}</div>`).join("")}</details>` : ""}
         <div class="rodape">Analisado em ${esc(res.analisado_em)}${res.segundos ? ` · ${res.segundos}s` : ""}${res.custo_rs != null ? ` · R$ ${String(res.custo_rs).replace(".", ",")} de IA` : ""}<br>
           Nada foi salvo pelo robô. Quem confere e salva é você. <button data-acao="analisar">analisar de novo</button></div>`;
     }
@@ -436,20 +473,20 @@
     if (novoFoco) { novoFoco.focus({preventScroll: true}); if (sel) try { novoFoco.setSelectionRange(...sel); } catch {} }
   }
 
-  // Caixa de retorno fixa no rodapé do painel (não precisa rolar): o que foi marcado "está errado" entra na hora como etiqueta
+  // Caixa de retorno fixa no rodapé do painel (não precisa rolar): o que foi marcado nos itens entra na hora como etiqueta
   function caixaRetorno() {
     const marcados = res.campos.filter(c => errados[c.nome]);
     const aberta = retornoAberto || marcados.length || rascunho;
     if (!aberta) return `<button class="retorno-abrir" data-acao="retorno">✎ Algo errado neste card? Conte para melhorar o robô</button>`;
-    const etiqueta = c => `<span class="etq" title="${esc(`IA: ${c.encontrado || "-"} · no card: ${c.atual || "(vazio)"}`)}">
-        <b>${esc(c.rotulo)}</b> <small>IA: ${esc(c.encontrado || "-")}</small><button data-acao="errado" data-nome="${esc(c.nome)}" title="tirar">×</button></span>`;
+    const etiqueta = c => `<span class="etq ${errados[c.nome]}" title="${esc(`robô: ${c.encontrado || "-"} · no card: ${noCard(c) || "(vazio)"}`)}">
+        <b>${esc(c.rotulo)}</b> <small>${errados[c.nome] === "card" ? "o card estava errado" : `robô: ${esc(c.encontrado || "-")}`}</small><button data-acao="errado" data-quem="${errados[c.nome]}" data-nome="${esc(c.nome)}" title="tirar">×</button></span>`;
     return `<div class="retorno">
       <div class="linha"><b>O que está errado?</b>${marcados.length || rascunho ? "" : `<button class="x" data-acao="retorno-fechar" title="fechar">–</button>`}</div>
       ${marcados.length ? `<div class="etqs">${marcados.map(etiqueta).join("")}</div>`
-        : `<div class="fonte">Marque <b>está errado</b> nos itens acima e eles entram aqui, ou só escreva.</div>`}
+        : `<div class="fonte">Marque nos itens acima <b>o robô errou</b> ou <b>o card estava errado</b>, ou só escreva.</div>`}
       <textarea id="obs" rows="2" placeholder="Explique o que estava errado (opcional se marcou os itens)">${esc(rascunho)}</textarea>
       <button class="pri enviar" data-acao="observar"${enviando ? " disabled" : ""}>${enviando ? "enviando…"
-        : `Enviar${marcados.length ? ` (${marcados.length} item${marcados.length > 1 ? "s" : ""})` : ""}`}</button>
+        : `Enviar${marcados.length ? ` (${marcados.length} ${marcados.length > 1 ? "itens" : "item"})` : ""}`}</button>
     </div>`;
   }
 
@@ -841,7 +878,9 @@
     .etq button{border:0;background:transparent;color:#9b1c1c;padding:0 5px;font-size:14px;line-height:1}
     .retorno .enviar{padding:7px 10px;font-size:12.5px}
     .retorno .enviar:disabled{opacity:.6;cursor:default}
-    .marca{font-weight:600}.item.errado .marca{color:#c0262d}
+    .marca{font-weight:600}.item.errado .marca.robo{color:#c0262d}.marca.card:has(input:checked){color:#14804a}
+    .marcas{display:flex;gap:14px;flex-wrap:wrap}
+    .etq.card{background:#e5f6ec;color:#14804a;border-color:#a7dcbd}.etq.card small,.etq.card button{color:#14804a}
     .sub,small{color:var(--sub);font-size:12px}.mono{font-family:ui-monospace,Consolas,monospace}
     h3{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--sub);margin:16px 0 6px}
     .ok{--c:#14804a;--f:#e5f6ec}.sugerido{--c:#8a4f00;--f:#fff3dc}.conferir{--c:#c2410c;--f:#fff1e6}.diverge{--c:#c0262d;--f:#fde8e8}.preenchido{--c:#7c3aed;--f:#f1eafe}
@@ -981,7 +1020,7 @@
   // ---------------- selo em cima de cada card do funil ----------------
   // O card do funil é <section id="<código>" class="pwrcrm-card">. Pergunta ao servidor a situação dos que estão na tela
   // (a cada 8 s) e redesenha o selo a cada segundo (o CRM refaz os cards quando rola a coluna ou filtra).
-  const SELO_SIT = {OK: ["asx-f-ok", "confere"], VERIFICAR: ["asx-f-conferir", "conferir"], DIVERGENTE: ["asx-f-diverge", "divergente"]};
+  const SELO_SIT = {OK: ["asx-f-ok", "certo"], VERIFICAR: ["asx-f-conferir", "precisa olhar"], DIVERGENTE: ["asx-f-diverge", "divergente"]};
   let situacoesFunil = {}, ultimaBusca = 0, buscando = false;
   const quando = t => {
     const d = new Date(t * 1000), hoje = new Date().toDateString() === d.toDateString();

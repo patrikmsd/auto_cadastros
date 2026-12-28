@@ -146,7 +146,7 @@ estilo, com duas camadas:
 | 20/25 | ROP8F19 gravado (CRLV com `crlv: False`) | campos Placa, Chassi e Renavam presentes |
 | 15 | foto do chassi com 16 caracteres | conferir "chassi incompleto na foto" |
 | 22 | CNH IA `JOSE JOAO DE ALBUQUERQUE CHAVES JUNIOR`, OCR com a linha `JOSE JOAO ALBUQUERQUE CHAVES JUNIOR` | `no_ocr` = False → "só a IA leu"; o card `ALBUQUERUE` segue diverge |
-| 12 | celular `(61) 99519-6170`, não está nos documentos | ok "informado pelo consultor" |
+| 12 | celular `(61) 99123-4567`, não está nos documentos | ok "informado pelo consultor" |
 | 12b | `(61) 90000-0000`, `00000000000`, `(00) 00000-0000` | diverge |
 | 7/11/19 | `joao @gmail.com`, `joaogmail.com`, `joão@gmail.com`, `joao@gmail.con`, `joao@hotmail.com` | diverge ×4, ok |
 | 10/18 | ANCORE em 19/11/2026 com a linha `10/11/2026 → 25/12` | sugere 25; planilha sem ela → aviso "planilha de vencimentos sem liberação recente" |

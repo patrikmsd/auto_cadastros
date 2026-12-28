@@ -50,11 +50,33 @@ h2 button{margin-left:6px}
 .fotos{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
 .fotos a{font-size:12px}
 .tabela{overflow-x:auto}
+.tabela.rolagem{max-height:460px;overflow:auto}.tabela.rolagem th{position:sticky;top:0;background:var(--card)}
 #entrar{max-width:420px;margin:12vh auto 0}
 .abas.vistas{margin-top:0}
 select{font:inherit;padding:9px 12px;border:1px solid var(--borda);border-radius:10px;background:var(--fundo);color:var(--txt)}
 a{color:var(--acento)}
 .escondido{display:none!important}
+/* evals: quanto o robô acertou. A cor da barra é o estado (azul bom, laranja atenção, vermelho ruim) e o número vem sempre ao lado */
+#evNumeros{grid-template-columns:minmax(240px,1.4fr) repeat(3,minmax(150px,1fr))}
+.num.destaque{grid-row:span 2;display:flex;flex-direction:column;justify-content:center}
+@media (max-width:820px){#evNumeros{grid-template-columns:1fr 1fr}.num.destaque{grid-row:auto;grid-column:1/-1}}
+.num.destaque b{font-size:52px;line-height:1.1}
+.num small{display:block;color:var(--sub);font-size:12px;margin-top:2px}
+.num .pill{margin-top:6px;white-space:normal}.num .pill.erro{color:var(--erro)}
+.medidor{height:8px;border-radius:4px;background:var(--acentof);width:120px;overflow:hidden}
+.medidor i{display:block;height:100%;border-radius:4px;background:var(--acento)}
+.medidor.alerta{background:var(--alertaf)}.medidor.alerta i{background:var(--alerta)}
+.medidor.erro{background:var(--errof)}.medidor.erro i{background:var(--erro)}
+.contas td:not(:first-child),.contas th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.contas .medidor{margin-left:auto}#evCampos td{vertical-align:middle}
+.quebra-nao{white-space:nowrap}
+.contas td.zero{color:#b6bdca}
+.alarme{margin-top:12px;padding:10px 14px;border-radius:10px;background:var(--errof);color:var(--erro)}
+.alarme ul{margin:4px 0 0;padding-left:18px}
+.ponto{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--erro);margin-left:6px;vertical-align:middle}
+.abas button.ativa .ponto{background:#fff}
+details.ajuda{margin-top:12px}details.ajuda summary{cursor:pointer;color:var(--acento)}
+details.ajuda dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:8px 0 0}details.ajuda dt{font-weight:600}details.ajuda dd{margin:0;color:var(--sub)}
 </style>
 </head>
 <body>
@@ -73,6 +95,7 @@ a{color:var(--acento)}
       <nav class="abas vistas" id="vistas">
         <button data-vista="principal" class="ativa">Principal</button>
         <button data-vista="analises">Análises</button>
+        <button data-vista="evals">Evals<span class="ponto escondido" id="pontoEvals" title="os evals acharam algo para olhar"></span></button>
       </nav>
       <span class="sub" id="atualizado"></span>
       <button class="leve" id="sair">Sair</button>
@@ -102,6 +125,63 @@ a{color:var(--acento)}
         <p class="sub" style="margin:0 0 8px">A última lista lida pela análise automática, cada card com a situação da última análise dele.</p>
         <div class="tabela"><table><thead><tr><th>Card</th><th>Tag</th><th>Situação</th><th>Tempo</th><th>Custo</th></tr></thead>
           <tbody id="listaAuto"></tbody></table></div>
+      </section>
+    </div>
+
+    <div data-tela="evals" class="escondido">
+      <section class="caixa">
+        <h2>O robô está acertando?</h2>
+        <div class="linha" style="align-items:center">
+          <span id="evEstado" class="sub" style="flex:1"></span>
+          <select id="evEscopo" title="o que entra na conta"></select>
+          <button class="leve" id="evRodar">conferir agora</button>
+        </div>
+        <div id="evAlertas"></div>
+        <div class="numeros" id="evNumeros" style="margin-top:12px"></div>
+        <details class="ajuda"><summary>Como ler estes números</summary>
+          <p class="sub" style="margin:8px 0 0">Nos horários marcados, o robô abre no CRM (só leitura) os cards que já saíram do filtro das analistas e compara
+            o que ele tinha dito com o que ficou salvo. A resposta certa é a da analista. Não usa IA e não custa nada.</p>
+          <dl>
+            <dt>certo</dt><dd>ela salvou o que o robô disse.</dd>
+            <dt>inventou</dt><dd>o robô deu um valor e ela salvou outro. É o erro mais grave, ainda mais se estava no "Preencher tudo".</dd>
+            <dt>acusou à toa</dt><dd>o robô apontou erro e ela manteve o card como estava.</dd>
+            <dt>deixou passar</dt><dd>o robô disse "certo" e ela mudou o valor.</dd>
+            <dt>difere do documento</dt><dd>duas leituras do documento dizem uma coisa e ficou salva outra. O card pode estar errado: olhe o documento. Fica fora da conta.</dd>
+            <dt>não achou</dt><dd>o robô não encontrou o valor e ela preencheu. Não é erro: mostra o que ele ainda não sabe ler.</dd>
+            <dt>aceito sem prova</dt><dd>ela salvou o valor do robô, mas só a IA tinha lido. Ela pode ter aceitado sem olhar, então fica fora da conta.</dd>
+          </dl>
+          <p class="sub" style="margin:8px 0 0"><b>Acerto</b> = certo ÷ (certo + inventou + acusou à toa + deixou passar). <b>Casos fixos</b> são as reclamações antigas
+            das analistas, refeitas a cada conferência: se uma falhar, um erro que já tinha sido corrigido voltou.</p>
+        </details>
+      </section>
+
+      <section class="caixa escondido" id="evDifere">
+        <h2>Para conferir no documento <span class="sub" id="evQtDifere"></span></h2>
+        <p class="sub" style="margin:0 0 4px">O card pode ter sido salvo com o dado errado: duas leituras do documento dizem outra coisa.</p>
+        <div class="tabela rolagem"><table><thead><tr><th>Card</th><th>Campo</th><th>O documento diz</th><th>Ficou salvo</th><th>De onde o robô tirou</th></tr></thead>
+          <tbody id="evListaDifere"></tbody></table></div>
+      </section>
+
+      <section class="caixa">
+        <h2>Onde ele errou <span class="sub" id="evQtErros"></span></h2>
+        <div class="linha">
+          <input id="evFiltro" placeholder="filtrar por placa, card, campo ou valor">
+          <select id="evClasse"><option value="erros">só os erros</option><option>inventou</option><option>acusou à toa</option><option>deixou passar</option><option>não achou</option></select>
+        </div>
+        <div class="tabela rolagem" style="margin-top:12px"><table><thead><tr><th>Card</th><th>Campo</th><th>O que houve</th><th>O robô disse</th><th>Ficou salvo</th><th>De onde o robô tirou</th></tr></thead>
+          <tbody id="evErros"></tbody></table></div>
+      </section>
+
+      <section class="caixa">
+        <h2>Acerto por campo <span class="sub" style="font-weight:400;font-size:12px">do pior para o melhor · barra azul: 95% ou mais · laranja: de 85% a 95% · vermelha: menos de 85%</span></h2>
+        <div class="tabela"><table class="contas"><thead><tr><th>Campo</th><th></th><th>Acerto</th><th>Certo</th><th>Inventou</th><th>Acusou à toa</th><th>Deixou passar</th><th>Difere do documento</th><th>Não achou</th><th>Aceito sem prova</th></tr></thead>
+          <tbody id="evCampos"></tbody></table></div>
+      </section>
+
+      <section class="caixa">
+        <h2>Conferências feitas</h2>
+        <div class="tabela"><table class="contas"><thead><tr><th>Quando</th><th>Cards</th><th>Casos fixos</th><th>Acerto</th><th>Inventou</th><th>Acusou à toa</th><th>Deixou passar</th></tr></thead>
+          <tbody id="evRodadas"></tbody></table></div>
       </section>
     </div>
 
@@ -276,17 +356,21 @@ async function atualizar() {
       <td class="mono">${c.custo_rs != null && c.estado === "pronto" ? "R$ " + Number(c.custo_rs).toFixed(2).replace(".", ",") : ""}</td></tr>`;
   }).join("") : `<tr><td colspan="5" class="vazio">${au.ligado ? "A lista do filtro ainda não foi lida." : "Análise automática desligada."}</td></tr>`;
   $("qtAuto").textContent = au.cards.length ? `(${au.cards.length})` : "";
+  $("pontoEvals").classList.toggle("escondido", !(s.evals && s.evals.alertas.length));
   if (vista === "analises") await carregarAnalises();
+  else if (vista === "evals") { if (!evals || evals.andamento.rodando || s.evals?.rodando || Date.now() - evalsEm > 30000) await carregarEvals(); }
   else if (aba === "observacoes") await carregarObs();
 }
 
-// ---------- página Análises (/admin#analises) ----------
-let vista = "principal", analises = [];
+// ---------- páginas Análises (/admin#analises) e Evals (/admin#evals) ----------
+const VISTAS = ["principal", "analises", "evals"];
+let vista = "principal", analises = [], evals = null, evalsEm = 0;
 function mostrarVista() {
-  vista = location.hash === "#analises" ? "analises" : "principal";
+  vista = VISTAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "principal";
   for (const b of document.querySelectorAll("#vistas button")) b.classList.toggle("ativa", b.dataset.vista === vista);
   for (const t of document.querySelectorAll("[data-tela]")) t.classList.toggle("escondido", t.dataset.tela !== vista);
   if (vista === "analises" && senha) carregarAnalises().catch(() => {});
+  if (vista === "evals" && senha) carregarEvals().catch(() => {});
 }
 window.addEventListener("hashchange", mostrarVista);
 
@@ -328,6 +412,94 @@ function desenharAnalises() {
 }
 for (const id of ["filtroAnalises", "filtroEstado", "filtroOrigem"]) $(id).addEventListener("input", desenharAnalises);
 
+// ---------- evals: o que o robô disse × o que a analista salvou (robo/evals.py) ----------
+const ERROS_EV = ["inventou", "acusou à toa", "deixou passar"], DIFERE_EV = "difere do documento";
+const pct = v => v == null ? "—" : String(v).replace(".", ",") + "%";
+const nivel = v => v == null || v >= 95 ? "" : v >= 85 ? "alerta" : "erro";
+const quando = t => (t || "").replace(/^(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d).*/, "$3/$2 $4");
+const celula = (contas, classe) => `<td class="${contas[classe] ? "" : "zero"}">${contas[classe] || 0}</td>`;
+
+async function carregarEvals() {
+  const rodada = $("evEscopo").value;
+  evals = (await api("/api/admin/evals" + (rodada ? "?rodada=" + rodada : ""))).dados;
+  evalsEm = Date.now();
+  desenharEvals();
+}
+
+function desenharEvals() {
+  const e = evals, a = e.andamento, escolhida = $("evEscopo").value;
+  const comCards = e.rodadas.filter(r => r.cards);
+  const nomeRegras = v => /^antes/.test(v) ? `regras ${v}` : `regras de ${v}`;
+  $("evEscopo").innerHTML = `<option value="">${esc(e.versoes.length ? nomeRegras(e.versoes[0].regras) : "tudo")} · todas as conferências</option>`
+    + comCards.map(r => `<option value="${r.id}">só a de ${quando(r.inicio)}</option>`).join("");
+  $("evEscopo").value = escolhida;
+  const nCards = n => `${n} ${n === 1 ? "card" : "cards"}`;
+  $("evEstado").innerHTML = a.rodando
+    ? `<span class="pill alerta">conferindo agora</span> ${esc(a.etapa)}${a.total ? ` · ${a.feitos} de ${nCards(a.total)}` : ""}`
+    : [e.proxima ? `próxima: <b>${esc(e.proxima)}</b> (todo dia às ${e.horarios.map(esc).join(" e ")})` : "sem horário marcado neste servidor: só pelo botão",
+       e.faltam ? `${nCards(e.faltam)} ${e.faltam === 1 ? "analisado" : "analisados"} ainda sem conferir` : "nenhum card esperando"].join(" · ");
+  $("evRodar").disabled = a.rodando;
+  $("evAlertas").innerHTML = e.alertas.length ? `<div class="alarme"><b>⚠ Precisa de atenção</b><ul>${e.alertas.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>` : "";
+
+  // versão atual das regras (com a anterior ao lado, para comparar) ou uma conferência só (com a de antes dela)
+  const i = comCards.findIndex(r => String(r.id) === escolhida), agora = i >= 0 ? comCards[i] : e.versoes[0], antes = i >= 0 ? comCards[i + 1] : e.versoes[1];
+  const nomeAntes = antes && (i >= 0 ? `em ${quando(antes.inicio)}` : `com as ${nomeRegras(antes.regras)}`);
+  const c = agora ? agora.contas : {}, dif = agora && antes && agora.acerto != null && antes.acerto != null ? Math.round((agora.acerto - antes.acerto) * 10) / 10 : null;
+  const noBotao = e.erros.filter(x => x.classe === "inventou" && x.no_botao).length;
+  const julgados = (c.certo || 0) + ERROS_EV.reduce((soma, k) => soma + (c[k] || 0), 0);
+  const porCard = q => agora && agora.cards ? `${(q / agora.cards).toFixed(1).replace(".", ",")} por card` : "";
+  $("evNumeros").innerHTML = !agora ? `<div class="vazio" style="grid-column:1/-1">Nenhuma conferência ainda. Clique em "conferir agora" ou espere o próximo horário.</div>` : [
+    `<div class="num destaque"><span>acerto em ${nCards(agora.cards)}</span><b>${pct(agora.acerto)}</b><small>${julgados ? `${c.certo || 0} de ${julgados} campos certos` : "nenhum campo para julgar"}</small>${dif == null ? "" :
+      `<small><b style="display:inline;font-size:12px;color:var(--${dif > 0 ? "ok" : dif < 0 ? "erro" : "sub"})">${dif > 0 ? "▲ +" : dif < 0 ? "▼ −" : "= "}${String(Math.abs(dif)).replace(".", ",")} pontos</b> · era ${pct(antes.acerto)} ${esc(nomeAntes)} (${nCards(antes.cards)})</small>`}</div>`,
+    ...[["inventou", noBotao ? `<span class="pill erro">⚠ ${noBotao} no "Preencher tudo"</span>` : ""], ["acusou à toa", ""], ["deixou passar", ""],
+        [DIFERE_EV, "olhe o documento"], ["não achou", "não é erro"], ["aceito sem prova", "fora da conta"]].map(([k, extra]) =>
+      `<div class="num"><span>${k}</span><b>${c[k] || 0}</b><small>${extra.startsWith("<") ? porCard(c[k] || 0) + "</small>" + extra : [porCard(c[k] || 0), extra].filter(Boolean).join(" · ") + "</small>"}</div>`),
+  ].join("");
+
+  $("evCampos").innerHTML = e.campos.length ? e.campos.map(x => `<tr><td>${esc(x.rotulo)}</td>
+      <td>${x.acerto == null ? "" : `<div class="medidor ${nivel(x.acerto)}" title="${pct(x.acerto)}"><i style="width:${x.acerto}%"></i></div>`}</td><td><b>${pct(x.acerto)}</b></td>
+      ${["certo", ...ERROS_EV, DIFERE_EV, "não achou", "aceito sem prova"].map(k => celula(x.contas, k)).join("")}</tr>`).join("")
+    : `<tr><td colspan="10" class="vazio">Nada para mostrar ainda.</td></tr>`;
+  $("evRodadas").innerHTML = e.rodadas.length ? e.rodadas.map(r => `<tr><td>${quando(r.inicio)}<div class="sub">${esc(r.origem)}</div>
+        ${r.erro ? `<div class="campos"><span class="pill erro">parou</span> ${esc(r.erro)}</div>` : ""}
+        ${r.fixos_erros.map(t => `<div class="campos" style="white-space:normal"><span class="pill erro">caso fixo</span> ${esc(t)}</div>`).join("")}
+        ${r.nao_abriram.length ? `<div class="campos" style="white-space:normal" title="${esc(r.nao_abriram.join("\n"))}">${nCards(r.nao_abriram.length)} não ${r.nao_abriram.length === 1 ? "abriu" : "abriram"}</div>` : ""}</td>
+      <td>${r.cards}</td><td><span class="pill ${r.fixos_certos === r.fixos_total ? "ok" : "erro"}">${r.fixos_certos} de ${r.fixos_total}</span></td>
+      <td><b>${pct(r.acerto)}</b></td>${ERROS_EV.map(k => celula(r.contas, k)).join("")}</tr>`).join("")
+    : `<tr><td colspan="7" class="vazio">Nenhuma conferência ainda.</td></tr>`;
+  const difere = e.erros.filter(x => x.classe === DIFERE_EV);
+  $("evDifere").classList.toggle("escondido", !difere.length);
+  $("evQtDifere").textContent = `(${difere.length})`;
+  $("evListaDifere").innerHTML = difere.map(x => `<tr>${cardEv(x)}<td>${esc(x.rotulo)}</td><td><b>${esc(x.robo)}</b></td><td>${esc(x.certo)}</td>${fonteEv(x)}</tr>`).join("");
+  desenharErrosEv();
+}
+
+const cardEv = x => `<td>${card(x)}<div class="sub quebra-nao">analisado ${esc((x.analisado || "").replace(/\/\d{4} /, " "))}</div></td>`;
+const fonteEv = x => `<td class="sub">${esc(x.fonte)}${x.nota ? `<div class="campos">${esc(x.nota)}</div>` : ""}</td>`;
+
+function desenharErrosEv() {
+  if (!evals) return;
+  const f = $("evFiltro").value.trim().toLowerCase(), k = $("evClasse").value;
+  const lista = evals.erros.filter(x => (k === "erros" ? ERROS_EV.includes(x.classe) : x.classe === k)
+    && (!f || [x.placa, x.codigo, x.rotulo, x.antes, x.robo, x.certo, x.fonte, x.nota].join(" ").toLowerCase().includes(f)));
+  $("evQtErros").textContent = `(${lista.length})`;
+  const cor = {"inventou": "erro", "acusou à toa": "alerta", "deixou passar": "alerta", "não achou": "neutro"};
+  $("evErros").innerHTML = lista.length ? lista.map(x => `<tr>${cardEv(x)}<td>${esc(x.rotulo)}</td>
+      <td><span class="pill ${cor[x.classe]}">${esc(x.classe)}</span>${x.classe === "inventou" && x.no_botao ? `<div class="campos">estava no "Preencher tudo"</div>` : ""}</td>
+      <td>${x.robo ? esc(x.robo) : `<span class="sub">não achou</span>`}${x.antes && x.antes !== x.robo ? `<div class="campos">o card tinha: ${esc(x.antes)}</div>` : ""}</td>
+      <td><b>${esc(x.certo)}</b>${x.juiz !== "CRM" ? `<div class="campos">pela ${esc(x.juiz)}</div>` : ""}</td>
+      ${fonteEv(x)}</tr>`).join("")
+    : `<tr><td colspan="6" class="vazio">${evals.erros.length ? "Nada com esse filtro." : "Nenhum erro encontrado."}</td></tr>`;
+}
+$("evFiltro").addEventListener("input", desenharErrosEv);
+$("evClasse").addEventListener("input", desenharErrosEv);
+$("evEscopo").addEventListener("change", () => carregarEvals());
+$("evRodar").onclick = async () => {
+  const {dados: r} = await api("/api/admin/evals", {});
+  $("evEstado").textContent = r.ok ? "começando…" : "já há uma conferência em andamento";
+  setTimeout(() => carregarEvals().catch(() => {}), 1500);
+};
+
 // ---------- terminal: busca só o que entrou no log desde a última vez ----------
 let termPos = null, termArq = "", termPausado = false;
 const classe = l => /erro|error|traceback|falhou|exception|bloquead/i.test(l) ? "e" : /💲|tokens:/.test(l) ? "c"
@@ -364,7 +536,8 @@ function desenharObs() {
   $("listaObs").innerHTML = lista.length ? lista.map(o => `<tr><td class="sub" style="white-space:nowrap">${esc(o.data_hora)}</td>
       <td><b class="mono">${esc(o.placa)}</b><div class="sub mono">${esc(o.codigo)}</div></td><td>${esc(o.analista)}</td>
       <td>${esc(o.observacao) || '<span class="sub">(sem texto)</span>'}
-        ${o.campos_errados ? `<div class="campos">Marcou errado: ${esc(o.campos_errados)}</div>` : ""}
+        ${o.campos_errados ? `<div class="campos">O robô errou: ${esc(o.campos_errados)}</div>` : ""}
+        ${o.card_errado ? `<div class="campos">O robô acertou, o card estava errado: ${esc(o.card_errado)}</div>` : ""}
         ${o.preenchidos_pela_ia ? `<div class="campos">A IA preencheu: ${esc(o.preenchidos_pela_ia)}</div>` : ""}</td></tr>`).join("")
     : `<tr><td colspan="4" class="vazio">${obs.length ? "Nada com esse filtro." : "Nenhuma observação ainda."}</td></tr>`;
 }
@@ -422,7 +595,7 @@ document.addEventListener("click", async e => {
   const b = e.target.closest("[data-copiar],[data-mostrar],[data-revogar],[data-aba],[data-foto],[data-vista]");
   if (!b) return;
   e.preventDefault();
-  if (b.dataset.vista) { location.hash = b.dataset.vista === "analises" ? "analises" : ""; mostrarVista(); return; }
+  if (b.dataset.vista) { location.hash = b.dataset.vista === "principal" ? "" : b.dataset.vista; mostrarVista(); return; }
   if (b.dataset.copiar) { b.textContent = (await copiar(b.dataset.copiar)) ? "copiada" : "falhou"; setTimeout(() => b.textContent = "copiar", 1500); }
   if (b.dataset.mostrar) { const s = b.parentElement.querySelector("[data-chave]"); s.textContent = s.dataset.chave; b.remove(); }
   if (b.dataset.revogar) {

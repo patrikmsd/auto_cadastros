@@ -29,7 +29,7 @@ if not __package__:  # rodado como arquivo (py demo.py): registra a pasta do pro
 
 from playwright.sync_api import sync_playwright
 
-from . import analisar_fotos, config, custo_ia, decidir_tabela, fipe, gpt, incertezas, painel, regras
+from . import analisar_fotos, arbitro, config, custo_ia, decidir_tabela, fipe, formatar, gpt, incertezas, painel, regras
 from .conferir import ICONE, NOMES, escrever_relatorio, itens_da_ia, situacao
 from .explorar import buscar_card, gravar_rede, ler_card, nova_saida, salvar
 from .sessao import BLOQUEADOS, abrir, proteger
@@ -75,39 +75,35 @@ def linhas_veiculo(textos):
 def ocr_documentos(pasta_card, pasta_fotos):
     """RapidOCR local nas fotos de documento: acha placa/chassi/renavam/CPF e compara com o card."""
     import cv2
-    from .motor_ocr import RapidOCR
 
-    from .ocr import PADROES, cpf_valido, ler_imagem, renavam_valido, valores_do_card
+    from .motor_ocr import ler_girando
+    from .ocr import ler_imagem, valores_do_card
 
-    card = valores_do_card(pasta_card)
+    card = {k: arbitro.do_card(k, v) for k, v in valores_do_card(pasta_card).items()}
     linha("Campos do card para comparar", ", ".join(f"{k}={v}" for k, v in card.items()) or "nenhum (placa/chassi/renavam vazios)")
     fotos = json.loads((pasta_fotos / "fotos.json").read_text(encoding="utf-8"))
-    fotos = [f for f in fotos if f.get("anexo") or re.search(r"documento|cnh|crlv|comprovante|chassi", f["rotulo"], re.I)]
-    ocr, resultado = RapidOCR(), {}
+    # "anexo" também no nome: há vistoria em que o CRLV vem num espaço chamado "Anexo" e ficava sem OCR
+    fotos = [f for f in fotos if f.get("anexo") or re.search(r"documento|cnh|crlv|comprovante|chassi|anexo", f["rotulo"], re.I)]
+    resultado = {}
     for f in fotos:
         img = ler_imagem(pasta_fotos / f["arquivo"])
         if img is None:
             continue
         inicio = time.time()
-        textos, em_pe = [], img
-        for g in (img, cv2.rotate(img, cv2.ROTATE_90_CLOCKWISE), cv2.rotate(img, cv2.ROTATE_90_COUNTERCLOCKWISE)):
-            lidas = [r[1] for r in (ocr(g)[0] or [])]
-            if sum(map(len, lidas)) > sum(map(len, textos)):
-                textos, em_pe = lidas, g
-        # foto de lado: o giro que leu mais texto é o documento em pé. Guarda uma cópia endireitada para a IA
+        lidas, em_pe = ler_girando(img)
+        textos = [t for t, _ in lidas]
+        # foto de lado ou de cabeça para baixo: guarda uma cópia endireitada para a IA
         # (deitada, a IA lê errado: "JOAO PINHEIRO", cidade de nascimento, virou o nome do associado)
-        # só com bastante texto: selfie com 2 linhas de texto não diz de que lado está a foto
+        # só com bastante texto, e nunca a selfie: nela o que importa é o rosto, não a CNH na tela do celular (QBJ5F75)
         endireitada = None
-        if em_pe is not img and sum(map(len, textos)) >= 100:
+        if em_pe is not img and sum(map(len, textos)) >= 100 and "selfie" not in f["rotulo"].lower():
             (pasta_card / "endireitadas").mkdir(exist_ok=True)
             endireitada = pasta_card / "endireitadas" / f"{Path(f['arquivo']).stem}.jpg"
             endireitada.write_bytes(cv2.imencode(".jpg", em_pe, [cv2.IMWRITE_JPEG_QUALITY, 92])[1].tobytes())
-        texto = " ".join(textos).upper()
-        texto += " " + texto.replace(" ", "")
-        achados = {k: sorted(set(re.findall(p, texto))) for k, p in PADROES.items()}
-        achados["cpf"] = [mascarar(c) for c in achados["cpf"] if cpf_valido(c)]
-        achados["renavam"] = [r for r in achados["renavam"] if renavam_valido(r)]
-        achados["chassi"] = [c for c in achados["chassi"] if len(re.findall(r"[A-Z]", c[:11])) >= 3]  # VIN tem letras
+        # o valor do card, se está no documento, vem primeiro
+        achados = {k: sorted(dict.fromkeys(v for v, _ in arbitro.candidatos(k, lidas)), key=lambda v: v != card.get(k))
+                   for k in ("placa", "chassi", "cpf", "renavam")}
+        achados["cpf"] = [mascarar(c) for c in achados["cpf"]]
         juntos = " ".join(textos).upper()
         colado = juntos.replace(" ", "")  # o OCR costuma grudar as palavras do cabeçalho
         e_crlv = "RENAVAM" in colado or "CERTIFICADODEREGISTRO" in colado  # anexo: a descrição é livre, vale o conteúdo
@@ -116,10 +112,7 @@ def ocr_documentos(pasta_card, pasta_fotos):
             achados = {k: v for k, v in achados.items() if k == "cpf"}
         conf = {}
         for chave, valor_card in card.items():
-            lidos = [v.replace("-", "") for v in achados.get(chave, [])]
-            if chave == "renavam":  # renavam antigo tem 9 dígitos: "062074440" = "00062074440"
-                lidos = [v for v in lidos if v.zfill(11) == valor_card.zfill(11)] or lidos
-                lidos = [valor_card if v.zfill(11) == valor_card.zfill(11) else v for v in lidos]
+            lidos = achados.get(chave) or []
             if lidos:
                 parecido = next((v for v in lidos if incertezas.iguais_parecidos(v, valor_card)), None)
                 conf[chave] = ("OK" if valor_card in lidos else
@@ -139,6 +132,7 @@ def ocr_documentos(pasta_card, pasta_fotos):
             print(f"      ⚠️  observação do documento: {', '.join(r + ' REMARCADO' for r in remarcado)}")
         resultado[f["rotulo"]] = {"linhas": len(textos), "achados": achados, "conferencia": conf, "crlv": e_crlv, "cnh": e_cnh,
                                   "linhas_veiculo": linhas_veiculo(textos) if e_crlv else [], "texto": textos,
+                                  "nitidez": [c for _, c in lidas],
                                   "arquivo": str(pasta_fotos / f["arquivo"]), "endireitada": str(endireitada or "")}
         painel.documento(f["rotulo"], {"tipo": tipo, "linhas": len(textos), "achados": achados, "conferencia": conf,
                                        "texto": textos, "segundos": round(time.time() - inicio, 1)}, pasta_fotos / f["arquivo"])
@@ -148,12 +142,32 @@ def ocr_documentos(pasta_card, pasta_fotos):
 
 
 CARD_LIBERADO = CARD_TESTE  # o único card em que o robô pode gravar (teste, não vai a lugar nenhum)
-COMBUSTIVEL_CRLV = [("GASOLINA/EL", "Gasolina/Elétrico"), ("ALCOOL/GASOLINA", "Alcool/Gasolina"), ("DIESEL", "Diesel"),
-                    ("ELETRIC", "Elétrico"), ("FLEX", "Flex"), ("GASOLINA", "Gasolina"), ("ALCOOL", "Etanol")]
+
+
+def propor_numeros(card, pasta_card, ocr):
+    """Chassi e renavam vazios no card, só com o OCR (a demo não usa a IA nos documentos): entram os que têm prova."""
+    valores, decisoes, _ = arbitro.so_pelo_ocr(pasta_card, card, ocr or {})
+    propostas = []
+    for chave, nome, rotulo in (("chassi", "vhclChassi", "Chassi"), ("renavam", "vhclRenavam", "Renavam")):
+        d = decisoes[chave]
+        if valores[chave] or not d["v"]:
+            continue
+        if d["st"] == "sugerido":
+            propostas.append(("Cotações", nome, rotulo, "", d["v"], arbitro.fonte(d["leituras"])))
+        else:
+            incertezas.anotar(card["placa"], rotulo, d["v"], "leitura sem prova: não foi preenchido", arbitro.fonte(d["leituras"]))
+    return propostas
+
+
+def ano_de_fabricacao(texto, ano_modelo):
+    """Fabricação = o ano-modelo ou o anterior; o CRLV traz os dois lado a lado. None = o texto não mostra nenhum dos dois."""
+    anos = {int(a) for a in re.findall(r"\b(?:19|20)\d{2}\b", texto)}
+    return next((a for a in (ano_modelo - 1, ano_modelo) if a in anos), None)
 
 
 def propor_preenchimento(card, pasta_card, ocr):
-    """O que falta no card e dá para tirar do CRLV do próprio veículo (placa ou chassi batendo com o card)."""
+    """O que falta no card e dá para tirar do CRLV do próprio veículo (placa ou chassi batendo com o card).
+    Chassi e renavam não saem daqui: quem decide é o árbitro (robo/arbitro.py), com todas as leituras."""
     campos = {c["nome"]: c["valor"] for c in json.loads((pasta_card / "card_cotacoes.json").read_text(encoding="utf-8")) if c["nome"]}
     crlv = next(((r, d) for r, d in (ocr or {}).items() if d["crlv"] and "OK" in d["conferencia"].values()), None)
     propostas, faltas = [], []
@@ -161,51 +175,30 @@ def propor_preenchimento(card, pasta_card, ocr):
         return propostas, ["nenhum CRLV do veículo do card para tirar os dados"]
     origem, d = crlv
     texto = " ".join(d["texto"]).upper()
-    colado = texto.replace(" ", "")
-    if not campos.get("vhclChassi") and d["achados"].get("chassi"):
-        gravado = {c for r, x in ocr.items() if r.startswith("Número do chassi") for c in x["achados"].get("chassi", [])}
-        chassi = next((c for c in d["achados"]["chassi"] if c in gravado), d["achados"]["chassi"][0])
-        propostas.append(("vhclChassi", "Chassi", "", chassi, origem + (" = foto do chassi gravado" if chassi in gravado else "")))
-        if chassi not in gravado:
-            parecido = next((g for g in gravado if incertezas.iguais_parecidos(g, chassi)), None)
-            incertezas.anotar(card["placa"], "Chassi", chassi, f"foto do chassi gravado leu {parecido}: difere só em caracteres "
-                              "parecidos (1/T, 7/F...)" if parecido else "não confirmado pela foto do chassi gravado "
-                              f"(leu: {', '.join(gravado) or 'nada'})", origem)
     if not campos.get("vhclEngnNmbr"):
         from .motor_ocr import RapidOCR
 
         from . import extrair
         from .ocr import ler_imagem
 
-        motor = extrair.campos_crlv(RapidOCR(), ler_imagem(d["arquivo"]))[0].get("motor")
+        motor = extrair.campos_crlv(RapidOCR(), ler_imagem(d.get("endireitada") or d["arquivo"]))[0].get("motor")
         if motor:
             propostas.append(("vhclEngnNmbr", "Número do motor", "", motor.replace("-", ""), origem))
-            incertezas.anotar(card["placa"], "Número do motor", motor, "uma leitura só (OCR do CRLV), sem dígito verificador", origem)
-    if not campos.get("vhclRenavam") and d["achados"].get("renavam"):
-        validos = [r for r in d["achados"]["renavam"] if incertezas.renavam_valido(r)]
-        renavam = (validos or d["achados"]["renavam"])[0]
-        propostas.append(("vhclRenavam", "Renavam", "", renavam, origem + (" (dígito verificador OK)" if validos else "")))
-        if not validos:
-            incertezas.anotar(card["placa"], "Renavam", renavam, "dígito verificador não confere: OCR pode ter errado um número", origem)
     if not campos.get("vhclFbrctnYr"):
         ano_modelo = int(re.search(r"(19|20)\d{2}$", card["veiculo"]).group(0))
-        anos = {int(a) for a in re.findall(r"\b(?:19|20)\d{2}\b", texto)}
-        # fabricação = ano modelo ou o anterior; o CRLV traz os dois lado a lado
-        ano = ano_modelo - 1 if ano_modelo - 1 in anos else ano_modelo if ano_modelo in anos else None
+        ano = ano_de_fabricacao(texto, ano_modelo)
         if ano:
             propostas.append(("vhclFbrctnYr", "Ano Fabricação", "", str(ano), f"{origem} (ano modelo {ano_modelo})"))
-            if ano == ano_modelo and ano_modelo - 1 not in anos:
+            if ano == ano_modelo:
                 incertezas.anotar(card["placa"], "Ano Fabricação", str(ano), "deduzido: o CRLV lido só mostra o ano modelo", origem)
     if campos.get("vhclFuel") in ("", "Selecione"):
-        opcao = next((o for chave, o in COMBUSTIVEL_CRLV if chave in colado), None)
+        opcao = formatar.opcao_combustivel(texto)  # álcool e gasolina é sempre Flex
         if opcao:
             propostas.append(("vhclFuel", "Combustível", "Selecione", opcao, origem))
     if campos.get("vhclShft") in ("", "Selecione"):
-        nome = card["veiculo"].upper()
-        if re.search(r"\bAUT|\bCVT\b", nome) or "CVT" in colado:
-            propostas.append(("vhclShft", "Câmbio", "Selecione", "Automático", "nome do modelo na FIPE ('Aut.') / CRLV ('CVT')"))
-        elif re.search(r"\bMEC|\bMANUAL", nome):
-            propostas.append(("vhclShft", "Câmbio", "Selecione", "Manual", "nome do modelo na FIPE"))
+        cambio = arbitro.cambio_do_nome(card["veiculo"])
+        if cambio:
+            propostas.append(("vhclShft", "Câmbio", "Selecione", cambio, "nome do modelo na FIPE"))
     if campos.get("vhclExprtnDay") in ("", "Selecione"):
         liberado = regras.vencimento_liberado(card.get("cooperativa", ""), regras.data_do_card(card))
         if liberado:
@@ -661,35 +654,16 @@ def _main():
             print(f"   ❌ {nome_ia} falhou: {str(e)[:300]}")
 
     # 6) conferência
+    from .lote import item_documentos_ia, itens_ocr  # aqui dentro: o lote importa este módulo
+
     etapa(6, "Conferência por código (tabela, cota e regras)")
     itens = {**itens_da_ia(decisao, conf), **regras.verificar(card, pasta_fotos, ler_fotos=False)}
     if erro:
         itens["tabela"] = ("NAO_VERIFICAVEL", f"IA indisponível: {erro}")
     if ocr is not None:
-        # CRLV "do card" = placa ou chassi lidos batem com o card; os outros são de outro veículo
-        do_card = {r for r, d in ocr.items() if d["crlv"] and "OK" in d["conferencia"].values()}
-        corretos = [r for r in do_card if r.startswith("Anexo")]
-        divergentes = [f"{r}: {campo} {c}" for r, d in ocr.items() for campo, c in d["conferencia"].items() if c != "OK"]
-        if divergentes and corretos:
-            divergentes.append(f"o CRLV certo está em '{corretos[0]}': vincular na vistoria")
-        sem_texto = [r for r, d in ocr.items() if d["linhas"] < 5 and not r.startswith(("Selfie", "Número do chassi"))]
-        itens["fotos_documento"] = (("DIVERGENTE", "documento × card: " + "; ".join(divergentes)) if divergentes else
-                                    ("ALERTA", "pouco ou nenhum texto: " + "; ".join(sem_texto)) if sem_texto else
-                                    ("OK", "documentos com texto legível"))
-        cpf_cnh = {c for d in ocr.values() if d["cnh"] for c in d["achados"].get("cpf", [])}
-        cpf_crlv = {c for r in do_card for c in ocr[r]["achados"].get("cpf", [])}
-        if cpf_cnh and cpf_crlv:
-            itens["proprietario"] = (("OK", "CPF da CNH = CPF do proprietário no CRLV") if cpf_cnh & cpf_crlv else
-                                     ("ALERTA", f"CPF da CNH ({', '.join(cpf_cnh)}) ≠ proprietário no CRLV ({', '.join(cpf_crlv)})"))
-        remarcados = sorted({x for r in do_card for x in ocr[r]["achados"].get("remarcado", [])})
-        if remarcados and card.get("_depreciacao") in ("", "Selecione", None):
-            itens["remarcado"] = ("DIVERGENTE", f"documento diz {', '.join(r + ' REMARCADO' for r in remarcados)}, "
-                                                "mas o card não tem depreciação de 30%")
+        itens.update(itens_ocr(ocr, card, pasta_card))
     if analise_docs:
-        errados = [d["origem"] for d in analise_docs["documentos"] if d["corresponde_ao_card"] == "nao"]
-        itens["documentos_ia"] = (("DIVERGENTE", f"de outro veículo: {'; '.join(errados)} · {analise_docs['conclusao']}") if errados else
-                                  ("ALERTA", analise_docs["conclusao"]) if analise_docs["precisa_revisao_humana"] or
-                                  analise_docs["observacoes_graves"] else ("OK", analise_docs["conclusao"]))
+        itens["documentos_ia"] = item_documentos_ia(analise_docs)
     itens["fipe"] = (conf_fipe["status"], conf_fipe["detalhe"])
     if vistoria:
         itens["fotos_vistoria"] = analisar_fotos.conferencia(vistoria)
@@ -718,7 +692,7 @@ def _main():
         etapa(8, "Preencher o card com os dados dos documentos (CRLV, CNH, comprovante)" + ("" if args.gravar else " (ENSAIO: a trava bloqueia o Salvar)"))
         propostas, faltas = propor_preenchimento(card, pasta_card, ocr)
         contato, faltas_contato = propor_contato(card, pasta_card, ocr)
-        propostas, faltas = propostas + contato, faltas + faltas_contato
+        propostas, faltas = propor_numeros(card, pasta_card, ocr) + propostas + contato, faltas + faltas_contato
         painel.definir("propostas", [{"aba": a, "nome": n, "rotulo": r, "atual": at, "novo": esconder(n, v), "origem": o,
                                       "estado": "proposto", "lido": ""} for a, n, r, at, v, o in propostas])
         painel.definir("faltas", faltas)

@@ -29,8 +29,12 @@ FOTOS_OBRIGATORIAS = ("Documento CNH", "Documento do veículo", "Comprovante de 
 FOTOS_DOCUMENTO = ("Documento CNH", "Documento do veículo", "Comprovante de endereço")
 
 
+# letras russas e gregas iguais às nossas na tela: sem trocar, elas sumiriam ("JACIРО" com o О russo viraria "JACI")
+IGUAIS_NA_TELA = str.maketrans("АВЕКМНОРСТУХІЈЅаеорсухіјѕΑΒΕΖΗΙΚΜΝΟΡΤΥΧ", "ABEKMHOPCTYXIJSaeopcyxijsABEZHIKMNOPTYX")
+
+
 def sem_acento(texto):
-    return unicodedata.normalize("NFKD", texto or "").encode("ascii", "ignore").decode().upper().strip()
+    return unicodedata.normalize("NFKD", (texto or "").translate(IGUAIS_NA_TELA)).encode("ascii", "ignore").decode().upper().strip()
 
 
 def brl(v):
@@ -236,9 +240,13 @@ def verificar(card, pasta_fotos=None, ler_fotos=True):
         r["dia_vencimento"] = ("OK", f"dia {dia}" + (f" · {regra}" if regra else ""))
 
     # 4. combustível e câmbio obrigatórios
+    from . import formatar  # aqui dentro: formatar usa este módulo
+
     for campo in ("combustivel", "cambio"):
         v = card.get(campo, "")
         r[campo] = ("NAO_VERIFICAVEL", "vazio (obrigatório)") if v in ("", "Selecione") else ("OK", v)
+    if certo := formatar.fora_do_formato("vhclFuel", card.get("combustivel", "")):
+        r["combustivel"] = ("ALERTA", f"no card {card['combustivel']}: no sistema o certo é {certo}")
 
     # 5. idade do veículo
     try:

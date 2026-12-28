@@ -26,8 +26,19 @@ PADROES = {
 }
 
 
+def giro_embutido(caminho):
+    """O celular gravou a foto deitada e só anotou no arquivo (EXIF) como girar? Devolve o giro do OpenCV, ou None."""
+    from PIL import Image
+
+    try:
+        with Image.open(str(caminho)) as foto:
+            return {3: cv2.ROTATE_180, 6: cv2.ROTATE_90_CLOCKWISE, 8: cv2.ROTATE_90_COUNTERCLOCKWISE}.get(foto.getexif().get(274))
+    except Exception:
+        return None
+
+
 def ler_imagem(caminho):
-    """Abre a foto (imread falha com acento no caminho). PNG transparente vai para fundo branco: senão o fundo fica
+    """Abre a foto em pé (imread falha com acento no caminho). PNG transparente vai para fundo branco: senão o fundo fica
     preto e o OCR só enxerga os rótulos, como no CRLV exportado do app da CDT."""
     img = cv2.imdecode(np.fromfile(str(caminho), dtype=np.uint8), cv2.IMREAD_UNCHANGED)
     if img is None:
@@ -41,6 +52,11 @@ def ler_imagem(caminho):
                 img = cv2.cvtColor(np.array(foto.convert("RGBA")), cv2.COLOR_RGBA2BGRA)
         except Exception:
             return None
+    if img.dtype == np.uint16:  # print de iPhone: PNG de 16 bits por cor. Sem converter, o OCR via chuvisco e a IA, uma folha branca
+        img = (img / 257).round().astype(np.uint8)
+    giro = giro_embutido(caminho)
+    if giro is not None:
+        img = cv2.rotate(img, giro)
     if img.ndim == 2:
         return cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
     if img.shape[2] == 4:

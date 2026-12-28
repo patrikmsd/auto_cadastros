@@ -20,6 +20,7 @@ PASSAGEIROS = (408, 409, 429, 500, 502, 503, 504)
 
 
 def _enviar(tarefa, corpo, espera=300):
+    """espera = quantos segundos a OpenAI tem para responder, em TODAS as tentativas (a pausa entre elas é outra conta)."""
     req = urllib.request.Request("https://api.openai.com/v1/chat/completions", data=json.dumps(corpo).encode(),
                                  headers={"Authorization": f"Bearer {config.ENV.get('api_gpt', '')}",
                                           "Content-Type": "application/json"})
@@ -30,16 +31,18 @@ def _enviar(tarefa, corpo, espera=300):
             break
         except urllib.error.HTTPError as e:
             detalhe = e.read().decode(errors="replace")[:400]
+            if "insufficient_quota" in detalhe:  # também vem como 429, mas esperar não resolve
+                raise SystemExit("a conta da OpenAI está sem crédito: recarregue em platform.openai.com (Billing)")
             if e.code not in PASSAGEIROS or tentativa == TENTATIVAS:
                 raise SystemExit(f"OpenAI respondeu {e.code}: {detalhe}")
-            espera = float(e.headers.get("Retry-After") or 0) or 5 * 2 ** (tentativa - 1)
-            print(f"   ⏳ {tarefa}: OpenAI respondeu {e.code}, nova tentativa em {espera:.0f}s ({tentativa}/{TENTATIVAS - 1})")
+            pausa = float(e.headers.get("Retry-After") or 0) or 5 * 2 ** (tentativa - 1)
+            print(f"   ⏳ {tarefa}: OpenAI respondeu {e.code}, nova tentativa em {pausa:.0f}s ({tentativa}/{TENTATIVAS - 1})")
         except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
             if tentativa == TENTATIVAS:
                 raise SystemExit(f"OpenAI fora de alcance depois de {TENTATIVAS} tentativas: {e}")
-            espera = 5 * 2 ** (tentativa - 1)
-            print(f"   ⏳ {tarefa}: sem resposta da OpenAI ({e}), nova tentativa em {espera:.0f}s ({tentativa}/{TENTATIVAS - 1})")
-        time.sleep(min(espera, 60))
+            pausa = 5 * 2 ** (tentativa - 1)
+            print(f"   ⏳ {tarefa}: sem resposta da OpenAI ({e}), nova tentativa em {pausa:.0f}s ({tentativa}/{TENTATIVAS - 1})")
+        time.sleep(min(pausa, 60))
     u = resposta["usage"]
     raciocinio = (u.get("completion_tokens_details") or {}).get("reasoning_tokens", 0)
     custo_ia.registrar(tarefa, resposta["model"], u["prompt_tokens"], u["completion_tokens"] - raciocinio,
@@ -63,17 +66,17 @@ def _imagem_para_ia(img):
     """(tipo, base64) que a OpenAI aceita, pelo CONTEÚDO do arquivo, não pela extensão. Uma imagem que ela não
     consegue abrir derruba o pedido inteiro (400 image_parse_error). Em 16/12/2026 o card B2N9qQQPDq tinha um
     PNG "CgBI" (formato só de iPhone) salvo como .jpg: a resposta inteira dos documentos caiu por causa dele.
-    - JPEG de verdade: vai como está;
+    - JPEG de verdade: vai como está; se traz a rotação embutida (EXIF), vai já girado, porque a IA pode não olhar a etiqueta;
     - PNG: fundo branco (o PNG do app CDT tem fundo transparente e a IA vê tudo preto);
     - outro formato que o OpenCV abre (webp, bmp...): vira JPEG;
     - não abre: vai uma imagem branca escrita "imagem ilegível", no mesmo lugar (a ordem das fotos não muda)."""
     import cv2
     import numpy as np
 
-    from .ocr import ler_imagem
+    from .ocr import giro_embutido, ler_imagem
 
     inicio = open(img, "rb").read(8)
-    if inicio[:3] == b"\xff\xd8\xff":
+    if inicio[:3] == b"\xff\xd8\xff" and giro_embutido(img) is None:
         return "jpeg", base64.b64encode(open(img, "rb").read()).decode()
     aberta = ler_imagem(img)
     if aberta is not None:

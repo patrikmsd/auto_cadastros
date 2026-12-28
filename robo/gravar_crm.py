@@ -25,7 +25,7 @@ import unicodedata
 from datetime import datetime
 from urllib.parse import urlparse
 
-from . import config
+from . import config, formatar
 
 CARD_TESTE = "62qVR7BlEy"
 # Campos que a gravação preenche. Fora daqui (preço, tabela, FIPE, modelo, cidade/estado, placa...) a analista grava
@@ -166,6 +166,11 @@ def _so(t):
     return re.sub(r"[^A-Z0-9]", "", t)
 
 
+def _igual(campo, a, b):
+    """O mesmo valor? No nome, letra por letra: "José" no card e "JOSE" pedido são diferentes, é essa a correção."""
+    return " ".join(str(a or "").split()) == " ".join(str(b or "").split()) if campo == "clntFullName" else _so(a) == _so(b)
+
+
 def plano(codigo):
     """(itens, pulados) a partir das marcas atuais da revisão. itens: campo, rotulo, aba, de, para, origem."""
     from . import revisao
@@ -190,12 +195,12 @@ def plano(codigo):
             valor, origem = c.get("encontrado"), "sugestão do robô aprovada"
         else:
             continue  # ✓ num campo que já estava certo no card: nada a gravar
-        valor = str(valor or "").strip()
+        valor = formatar.do_campo(nome, str(valor or "").strip())  # nome sempre em CAIXA ALTA e sem acento, até o que ela digitou
         if nome not in GRAVAVEIS:
             pulados.append({"rotulo": rot, "motivo": "mexe no preço ou na cotação: grave à mão no CRM"})
         elif not valor or "*" in valor or valor.lower().startswith("não encontrado"):
             pulados.append({"rotulo": rot, "motivo": "sem um valor para gravar"})
-        elif _so(valor) == _so(c.get("atual")):
+        elif _igual(nome, valor, c.get("atual")):
             pulados.append({"rotulo": rot, "motivo": "o card já está com esse valor"})
         else:
             itens.append({"campo": nome, "rotulo": rot, "aba": c.get("aba") or "Contato", "de": c.get("atual") or "",
@@ -435,7 +440,7 @@ def _executar(codigo, res, itens, quem):
                         f["depois"] = ""
                     if f.get("resultado") == "falhou":
                         continue
-                    if _bate(f["depois"], f["para"]):
+                    if _bate(f["campo"], f["depois"], f["para"]):
                         f.update(resultado="gravado", detalhe="conferido relendo o card")
                     elif f.get("preenchido"):
                         f.update(resultado="falhou", detalhe=f"depois de salvar o card mostra '{f['depois']}'")
@@ -447,10 +452,10 @@ def _executar(codigo, res, itens, quem):
     return feitos
 
 
-def _bate(lido, pedido):
-    if _so(lido) == _so(pedido):
+def _bate(campo, lido, pedido):
+    if _igual(campo, lido, pedido):
         return True
-    return sorted(_so(lido)) == sorted(_so(pedido)) and len(_so(pedido)) <= 5  # Categoria "A, B" × "AB"
+    return campo == "clntCNHCategory" and sorted(_so(lido)) == sorted(_so(pedido))  # "A, B" × "AB"
 
 
 def _preencher(page, modal, f):
@@ -469,7 +474,7 @@ def _preencher(page, modal, f):
                 f.update(resultado="falhou", detalhe="o campo está escondido na tela do card")
                 return
             ja = el.evaluate(JS_VALOR).strip()
-            if f["campo"] in ENDERECO_AUTOMATICO and ja and _so(ja) != _so(f["de"]) and _bate(ja, f["para"]):
+            if f["campo"] in ENDERECO_AUTOMATICO and ja and _so(ja) != _so(f["de"]) and _bate(f["campo"], ja, f["para"]):
                 f["preenchido"] = True  # o CEP já trouxe o mesmo valor
                 return
             el.click()
@@ -481,7 +486,7 @@ def _preencher(page, modal, f):
             if f["campo"] == "clntAddressZipcode":
                 page.wait_for_timeout(3500)  # o CRM busca o endereço do CEP
         lido = el.evaluate(JS_VALOR).strip()
-        if _bate(lido, f["para"]):
+        if _bate(f["campo"], lido, f["para"]):
             f["preenchido"] = True
         else:
             f.update(resultado="falhou", detalhe=f"a tela aceitou '{lido}' no lugar de '{f['para']}'")

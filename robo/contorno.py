@@ -1,6 +1,6 @@
 """Onde, na foto do documento, está cada valor lido (para a extensão contornar o campo).
 
-A IA diz o valor (CPF 060.414.553-50), mas não onde ele está; o OCR local sabe onde está cada pedaço de texto.
+A IA diz o valor (CPF 123.456.789-09), mas não onde ele está; o OCR local sabe onde está cada pedaço de texto.
 Aqui se procura o valor nas caixas do OCR. Achou = o valor está mesmo escrito ali (prova para a analista conferir num
 olhar). Não achou = o OCR não conseguiu ler aquele ponto (letra borrada, foto torta): não quer dizer que a IA errou.
 

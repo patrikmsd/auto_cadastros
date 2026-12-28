@@ -174,7 +174,7 @@ function pedirChave() {
 }
 const VERSAO = 5;  // a do servidor que esta página espera
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const SIT = {OK:["ok","OK"], VERIFICAR:["alerta","Verificar"], DIVERGENTE:["erro","Divergente"]};
+const SIT = {OK:["ok","OK"], VERIFICAR:["alerta","Precisa olhar"], DIVERGENTE:["erro","Divergente"]};
 const pill = (c, t) => `<span class="pill ${c}">${t}</span>`;
 const dur = s => s >= 60 ? `${Math.floor(s/60)}min ${String(Math.round(s%60)).padStart(2,"0")}s` : `${Math.round(s)}s`;
 const FASES = ["Abrindo o CRM", "Lendo os arquivos", "Escaneando as fotos", "FIPE oficial", "Tabela e regras", "Documentos e resultado"];

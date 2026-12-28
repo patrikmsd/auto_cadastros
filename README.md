@@ -52,9 +52,10 @@ $env:PYTHONIOENCODING="utf-8"
   criam as chaves dos analistas e se acompanham a fila, a análise automática, o terminal e as observações dos analistas.
 - O robô entra sozinho no PowerCRM com o `login` e o `password` do `.env` e escolhe a empresa.
 - Com a fila vazia, ele **analisa sozinho** os cards do filtro que têm **só a tag de uma analista liberada**
-  (hoje BARBARA e CINTIA, fixo em `robo/config.py`, `ANALISTAS_LIBERADAS`; card sem tag ou de outra analista é pulado). O filtro pega os
-  cards criados desde 01/01/2020 (dá para mudar com `filtro_desde=` no `.env`), com as tags PENDENCIAS LEVES ou
-  CADASTRO COMPLETO e vistoria Em aprovação ou Retornada. A análise automática pode ser desligada na tela /admin.
+  (a lista está em `analistas: liberadas:`, no `config.yaml` da empresa; sem `--empresa`, vale `ANALISTAS_LIBERADAS` em
+  `robo/config.py`). Card sem tag ou de outra analista é pulado. O filtro pega os cards criados desde 01/01/2020 (dá para
+  mudar com `filtro_desde=` no `.env`), com as tags PENDENCIAS LEVES ou CADASTRO COMPLETO e vistoria Em aprovação ou
+  Retornada. A análise automática pode ser desligada na tela /admin.
 - `--local` atende só este PC, sem receber conexões da rede. `Ctrl+C` encerra.
 
 ### Extensão do Chrome
@@ -105,7 +106,7 @@ A porta 8780 é HTTP sem criptografia: **use só na rede interna, nunca aberta p
 
 | Pasta | O que tem dentro |
 |---|---|
-| `robo/` | o robô. `assistente.py` é a produção; `ocr.py` é o OCR local (RapidOCR, de graça); `explorar.py` lê o card; `gpt.py` fala com a IA; `regras.py` e `decidir_tabela.py` aplicam as regras |
+| `robo/` | o robô. `assistente.py` é a produção; `ocr.py` é o OCR local (RapidOCR, de graça); `explorar.py` lê o card; `gpt.py` fala com a IA; `regras.py` e `decidir_tabela.py` aplicam as regras; `arbitro.py` decide se uma leitura tem prova; `formatar.py` põe nome e combustível no formato do sistema; `evals.py` mede o acerto |
 | `padrao/` | **as regras de cada empresa em CSV** e o validador. Comece por [`padrao/MANUAL.md`](padrao/MANUAL.md) |
 | `extensao/` | a extensão do Chrome que mostra o resultado dentro do card |
 | `servidor/` | o instalador do serviço no Ubuntu |
@@ -138,4 +139,60 @@ Não podem ser movidos nem renomeados.
 | `BASE REGRAS ROBO CADASTRO.xlsx` | A fonte antiga das regras, e o paraquedas do `regras_fonte=auto` | Troque o arquivo, com o mesmo nome. Ele é lido a cada card |
 | `VENCIMENTOS DAS ASSOCIAÇÕES*.xlsx` | Dia de vencimento liberado, pela aba da **cooperativa do card** (o bloco `vencimentos` do padrão ainda só alimenta o prompt) | Troque o arquivo, mantendo o começo do nome. Ele é lido a cada card |
 | `VALLE TABELA PREÇO DENTRO/FORA *.pdf` | Mensalidade por faixa de valor. O nome é "VALLE", mas o conteúdo é o da ANCORE | Troque o PDF, mantendo o começo do nome. O robô percebe e lê de novo sozinho |
-| `TABELA ACEITAÇÃO ANCORE 2026 - *.pdf` | Tabela de aceitação. A IA lê o texto dela em `robo/regras/tabela_aceitacao_22-05-2026.txt` | **Manual:** refaça o `.txt` a partir do PDF novo e atualize o nome em `ACEITACAO` (`robo/decidir_tabela.py`) |
+
+A tabela de aceitação não é lida do PDF: a IA recebe o texto de `robo/regras/tabela_aceitacao_22-05-2026.txt`. Quando sair
+uma nova, refaça o `.txt` a partir do PDF (o atual está em `docs/fontes/`) e atualize o nome em `ACEITACAO`
+(`robo/decidir_tabela.py`).
+
+---
+
+## 5. O robô está acertando? (evals)
+
+Duas vezes por dia, às **12:30 e às 19:00**, o servidor confere sozinho se o robô acertou. Não usa IA, então não custa nada,
+e no CRM só lê. Cada rodada faz duas coisas:
+
+1. **Casos fixos:** repete as reclamações das analistas, com dados inventados. Avisa se um erro antigo voltou.
+2. **Cards terminados:** abre até 30 cards que já saíram do filtro das analistas e compara o que o robô disse com o que
+   ficou salvo.
+
+O resultado fica em **/admin**, na aba **Evals**: acerto por campo, lista dos erros e histórico. Um ponto vermelho na aba
+avisa que há algo para olhar.
+
+| Resultado | O que quer dizer |
+|---|---|
+| certo | ficou salvo o que o robô disse |
+| inventou | o robô deu um valor e ficou salvo outro |
+| acusou à toa | o robô apontou erro e a analista manteve o card |
+| deixou passar | o robô disse "certo" e a analista mudou |
+| difere do documento | o robô leu o valor no documento, com prova, e ficou salvo outro. **Olhe o documento:** o card pode estar errado |
+| aceito sem prova | ficou salvo o que o robô disse, mas nada confirmava |
+| não achou | o robô não achou o valor e a analista preencheu |
+
+Só os quatro primeiros entram na conta do acerto.
+
+| Para | Como |
+|---|---|
+| Rodar agora | botão "conferir agora" na aba Evals, ou `python -m robo.evals` |
+| Ver só alguns cards | `python -m robo.evals --cards CODIGO1,CODIGO2` |
+| Só os casos fixos, sem abrir o CRM | `python -m robo.evals --so-fixos` |
+| Mudar o horário | `evals_horarios: "12:30, 19:00"` em `servidor:`, no `config.yaml` da empresa, ou `evals_horarios=` no `.env` |
+| Desligar | o mesmo lugar, com `"não"` |
+
+Com `--local` o horário não vale: só roda no botão ou no comando.
+
+---
+
+## 6. Testes
+
+Rode antes de enviar uma mudança. Nenhum usa IA nem abre o CRM.
+
+```powershell
+$env:PYTHONIOENCODING="utf-8"
+.venv\Scripts\python -m robo.testar_arbitro     # quando preencher, quando acusar e quando pedir para olhar
+.venv\Scripts\python -m robo.testar_feedback    # as reclamações das analistas
+.venv\Scripts\python -m robo.testar_evals       # a conta do acerto
+.venv\Scripts\python -m robo.testar_giro        # foto deitada, de cabeça para baixo e print de iPhone
+.venv\Scripts\python -m robo.testar_limpeza     # o que a limpeza apaga
+.venv\Scripts\python padrao\scripts\teste_fonte_regras.py
+.venv\Scripts\python padrao\scripts\teste_carregador.py padrao\empresas ancore
+```

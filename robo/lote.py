@@ -35,7 +35,7 @@ if __package__ in (None, ""):  # rodando como arquivo (py lote.py): vira pacote 
 
 from playwright.sync_api import sync_playwright
 
-from . import analisar_fotos, config, custo_ia, decidir_tabela, fipe, gpt, incertezas, painel, regras
+from . import analisar_fotos, arbitro, config, custo_ia, decidir_tabela, fipe, gpt, incertezas, painel, regras
 from .conferir import ICONE, NOMES, escrever_relatorio, itens_da_ia, situacao
 from .demo import ocr_documentos
 from .explorar import gravar_rede, ler_card, salvar
@@ -101,22 +101,26 @@ def resumo(it):
             "analistas": [t for t in tags if t.strip().upper() in config.NOMES_ANALISTAS]}
 
 
-def _itens_ocr(ocr, card):
-    """Mesma conferência do demo (etapa 6) para o que o OCR local leu."""
+def legibilidade(ocr):
+    sem_texto = [r for r, d in ocr.items() if d["linhas"] < 5 and not r.startswith(("Selfie", "Número do chassi"))]
+    return (("ALERTA", "pouco ou nenhum texto: " + "; ".join(sem_texto)) if sem_texto else ("OK", "documentos com texto legível")
+            if ocr else ("ALERTA", "nenhuma foto de documento na vistoria"))
+
+
+def itens_ocr(ocr, card, pasta_card):
+    """O que o OCR local dos documentos diz do card. Só é DIVERGENTE com prova (robo/arbitro.py): antes, um G lido como 6 no
+    chassi gravado bastava para acusar o card."""
     itens = {}
     do_card = {r for r, d in ocr.items() if d["crlv"] and "OK" in d["conferencia"].values()}
-    corretos = [r for r in do_card if r.startswith("Anexo")]
-    divergentes = [f"{r}: {campo} {c}" for r, d in ocr.items() for campo, c in d["conferencia"].items() if c.startswith("DIVERGENTE")]
-    # só caracteres parecidos (RQW7193 × ROW7I93): provável erro de leitura, vai para olho humano (não é divergência)
-    parecidos = [f"{r}: {campo} {c}" for r, d in ocr.items() for campo, c in d["conferencia"].items() if c.startswith("PARECIDO")]
-    if divergentes and corretos:
-        divergentes.append(f"o CRLV certo está em '{corretos[0]}': vincular na vistoria")
-    sem_texto = [r for r, d in ocr.items() if d["linhas"] < 5 and not r.startswith(("Selfie", "Número do chassi"))]
-    itens["fotos_documento"] = (("DIVERGENTE", "documento × card: " + "; ".join(divergentes + parecidos)) if divergentes else
-                                ("ALERTA", "provável erro de leitura (caracteres parecidos): " + "; ".join(parecidos)) if parecidos else
-                                ("ALERTA", "pouco ou nenhum texto: " + "; ".join(sem_texto)) if sem_texto else
-                                ("OK", "documentos com texto legível") if ocr else
-                                ("ALERTA", "nenhuma foto de documento na vistoria"))
+    valores, decisoes, usados = arbitro.so_pelo_ocr(pasta_card, card, ocr)
+    diz = lambda k: f"{k}: o documento diz {decisoes[k]['v']}, no card {valores[k]}"
+    tres = [k for k in ("placa", "chassi", "renavam") if valores[k] and decisoes[k]["v"]]
+    fortes, fracos = [diz(k) for k in tres if decisoes[k]["st"] == "diverge"], [diz(k) for k in tres if decisoes[k]["st"] == "conferir"]
+    de_outro = [r for r, d in ocr.items() if d["crlv"] and r not in usados]
+    if de_outro and usados:
+        fracos.append(f"o CRLV em '{de_outro[0]}' é de outro veículo; o certo está em '{usados[0]}': vincular na vistoria")
+    itens["fotos_documento"] = (("DIVERGENTE", "documento × card: " + "; ".join(fortes + fracos)) if fortes else
+                                ("ALERTA", "confira olhando: " + "; ".join(fracos)) if fracos else legibilidade(ocr))
     cpf_cnh = {c for d in ocr.values() if d["cnh"] for c in d["achados"].get("cpf", [])}
     cpf_crlv = {c for r in do_card for c in ocr[r]["achados"].get("cpf", [])}
     if cpf_cnh and cpf_crlv:
@@ -127,6 +131,14 @@ def _itens_ocr(ocr, card):
         itens["remarcado"] = ("DIVERGENTE", f"documento diz {', '.join(r + ' REMARCADO' for r in remarcados)}, "
                                             "mas o card não tem depreciação de 30%")
     return itens
+
+
+def item_documentos_ia(analise):
+    """A IA comparando os documentos com o card. Sozinha ela não prova nada: o máximo é ALERTA, nunca DIVERGENTE."""
+    errados = [d["origem"] for d in analise["documentos"] if d["corresponde_ao_card"] == "nao"]
+    if errados:
+        return "ALERTA", f"a IA achou que é de outro veículo: {'; '.join(errados)} · {analise['conclusao']}"
+    return "ALERTA" if analise["precisa_revisao_humana"] or analise["observacoes_graves"] else "OK", analise["conclusao"]
 
 
 def conferir_card(pasta_card, pasta_fotos, regras_texto, com_fotos_ia=True):
@@ -202,14 +214,11 @@ def conferir_card(pasta_card, pasta_fotos, regras_texto, com_fotos_ia=True):
             print(f"      IA falhou: {str(e)[:200]}")
 
     painel.etapa("6", "Conferência por código (tabela, cota e regras)")
-    itens = {**itens_da_ia(decisao, conf), **regras.verificar(card, pasta_fotos, ler_fotos=False), **_itens_ocr(ocr, card)}
+    itens = {**itens_da_ia(decisao, conf), **regras.verificar(card, pasta_fotos, ler_fotos=False), **itens_ocr(ocr, card, pasta_card)}
     if erro:
         itens["tabela"] = ("NAO_VERIFICAVEL", f"IA indisponível: {erro}")
     if analise_docs:
-        errados = [d["origem"] for d in analise_docs["documentos"] if d["corresponde_ao_card"] == "nao"]
-        itens["documentos_ia"] = (("DIVERGENTE", f"de outro veículo: {'; '.join(errados)} · {analise_docs['conclusao']}") if errados else
-                                  ("ALERTA", analise_docs["conclusao"]) if analise_docs["precisa_revisao_humana"] or
-                                  analise_docs["observacoes_graves"] else ("OK", analise_docs["conclusao"]))
+        itens["documentos_ia"] = item_documentos_ia(analise_docs)
     itens["fipe"] = (conf_fipe["status"], conf_fipe["detalhe"])
     if vistoria:
         itens["fotos_vistoria"] = analisar_fotos.conferencia(vistoria)

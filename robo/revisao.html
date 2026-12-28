@@ -371,7 +371,7 @@ function rota() {
 window.addEventListener("hashchange", rota);
 
 const SIT = {OK: "p-ok", ALERTA: "p-conferir", VERIFICAR: "p-conferir", NAO_VERIFICAVEL: "p-neutro", DIVERGENTE: "p-diverge"};
-const SIT_TXT = {OK: "ok", ALERTA: "alerta", VERIFICAR: "verificar", NAO_VERIFICAVEL: "não verificável", DIVERGENTE: "divergente"};
+const SIT_TXT = {OK: "ok", ALERTA: "alerta", VERIFICAR: "precisa olhar", NAO_VERIFICAVEL: "não verificável", DIVERGENTE: "divergente"};
 const pillSit = s => `<span class="pill ${SIT[s] || "p-neutro"}">${esc(SIT_TXT[s] || s || "-")}</span>`;
 const quando = t => t ? new Date(t * 1000).toLocaleString("pt-BR", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}) : "";
 
@@ -406,7 +406,7 @@ function desenharCards() {
 }
 
 // ---------------- um card ----------------
-const STATUS = {ok: ["p-ok", "confere"], sugerido: ["p-sugerido", "sugestão"], conferir: ["p-conferir", "conferir"], diverge: ["p-diverge", "diverge"]};
+const STATUS = {ok: ["p-ok", "card certo"], sugerido: ["p-sugerido", "sugestão"], conferir: ["p-conferir", "precisa olhar"], diverge: ["p-diverge", "diverge"]};
 async function verCard(codigo) {
   $("#vista").innerHTML = `<div class="caixa"><div class="vazio">carregando o card…</div></div>`;
   try { cardAtual = await api(`/api/revisao/card/${encodeURIComponent(codigo)}`); } catch (e) { $("#vista").innerHTML = `<div class="caixa vazio">${esc(e.message)}</div>`; return; }
@@ -433,7 +433,8 @@ function revisaoHtml(c) {
     <button class="b-pend" data-m="${esc(c.nome)}" data-a="pendencia" title="falta informação ou o documento está errado">⚠ pendência</button></div>`;
 }
 function linhaCampo(c) {
-  const [cls, txt] = STATUS[c.status] || ["p-neutro", c.status];
+  // sugestão lida uma vez só (sem prova) não entra no "Preencher tudo" da extensão: aqui também é para olhar
+  const [cls, txt] = STATUS[c.status === "sugerido" && c.prova === false ? "conferir" : c.status] || ["p-neutro", c.status];
   const naoAchou = String(c.encontrado || "").startsWith("não encontrado") || !c.encontrado;
   const detalhe = [c.nota, c.fonte && `fonte: ${c.fonte}`, c.foto && !c.caixa && "sem contorno: o OCR não achou o valor nesta foto"].filter(Boolean).join("\n\n");
   const doc = c.foto ? `<img class="thumb" data-src="${imgUrl(c.foto, c.caixa ? c.nome : "", c.caixa ? "recorte" : "mini")}" data-abrir="${esc(c.nome)}" alt=""
@@ -470,7 +471,7 @@ function desenharCard() {
       ${pillSit(r.situacao)}
       <div class="prog"><div class="barra"><i style="width:${campos.length ? 100 * feitos / campos.length : 0}%"></i></div><small class="sub">${feitos} de ${campos.length} campos revisados</small></div>
       <button class="leve" data-galeria title="todas as fotos e documentos do card">🖼 fotos (${(r.fotos || []).length})</button>
-      ${okSemMarca ? `<button class="leve" id="todos-certos" title="marca como certo todos os campos em que o card já batia com o documento">✓ ${okSemMarca} "confere" como certos</button>` : ""}
+      ${okSemMarca ? `<button class="leve" id="todos-certos" title="marca como certo todos os campos em que o card já batia com o documento">✓ marcar ${okSemMarca === 1 ? "o que já bate" : `os ${okSemMarca} que já batem`} como certo${okSemMarca === 1 ? "" : "s"}</button>` : ""}
       ${cardPend ? `<span><span class="sub">card:</span> ${marcaHtml(cardPend)}</span>` : editando?.campo === "_card" ? `<span style="min-width:280px">${revisaoHtml({nome: "_card"})}</span>`
         : `<button class="leve" data-m="_card" data-a="pendencia" title="ex.: não mandou o CRLV">⚠ pendência do card</button>`}
       ${botaoGravar()}
@@ -625,7 +626,7 @@ async function verAcuracia() {
   let a;
   try { a = await api("/api/revisao/acuracia"); } catch (e) { $("#vista").innerHTML = `<div class="caixa vazio">${esc(e.message)}</div>`; return; }
   const g = a.geral || {certos: 0, corrigidos: 0, pendencias: 0, acerto: null};
-  const SIT_NOME = {ok: "card já batia (confere)", sugerido: "card vazio (sugestão)", conferir: "conferir", diverge: "diverge"};
+  const SIT_NOME = {ok: "card já batia", sugerido: "card vazio (sugestão)", conferir: "precisa olhar", diverge: "diverge"};
   $("#vista").innerHTML = `<div class="caixa"><h2>Acurácia do robô${a.empresa ? ` · ${esc(a.empresa.rotulo)}` : ""}</h2>
       <div class="numeros">
         <div class="num"><b>${acertoHtml(g.acerto)}</b><span data-dica="certos ÷ (certos + corrigidos). Pendência não entra: diz que falta algo no card, não que o robô leu errado.">acerto geral ⓘ</span></div>

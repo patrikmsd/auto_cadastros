@@ -8,7 +8,7 @@ import json
 import sys
 from datetime import date
 
-from . import assistente, config, incertezas, regras, validar_docs
+from . import arbitro, assistente, config, incertezas, regras
 from .analisar_fotos import km_numero
 
 OK, FALHA = "✅", "❌"
@@ -30,7 +30,7 @@ def main():
     caso("3c", "Fiat × Mitsubishi continua diferente", a.mesma_marca("Fiat", "MMC"), False)
 
     print("— Telefone e e-mail (G4)")
-    caso("12", "JKB1389 · (61) 99519-6170 é telefone de verdade", a.fone_de_enfeite("(61) 99519-6170"), False)
+    caso("12", "JKB1389 · (61) 99123-4567 é telefone de verdade", a.fone_de_enfeite("(61) 99123-4567"), False)
     for f in ("900000000", "(00) 00000-0000", "(61) 90000-0000", "00000000000", "(62) 99999-9999"):
         caso("12b", f"{f} é enfeite", a.fone_de_enfeite(f), True)
     caso("7", "FHQ6J70 · e-mail com espaço", a.problema_email("joao @gmail.com")[0], "o e-mail tem espaço")
@@ -48,16 +48,16 @@ def main():
 
     print("— Placa, chassi, renavam (G5)")
     caso("21", "ROW7I93 × OCR RQW7193 = só caracteres parecidos", incertezas.iguais_parecidos("RQW7193", "ROW7I93"), True)
-    caso("9", "renavam 062074440 = 00062074440", a._renavam("062074440") == a._renavam("00062074440"), True)
+    caso("9", "renavam 062074440 = 00062074440", arbitro.do_card("renavam", "062074440"), arbitro.do_card("renavam", "00062074440"))
     caso("9b", "renavam 41900 não fecha o dígito", incertezas.renavam_valido("41900"), False)
     caso("17", "placa antiga ROW7893 = Mercosul ROW7I93", a.placa_mercosul("ROW7893"), "ROW7I93")
 
     print("— Nome (G7)")
-    texto = ["REPUBLICA FEDERATIVA DO BRASIL", "CARTEIRA NACIONAL DE HABILITACAO", "NOME", "JOSE JOAO ALBUQUERQUE CHAVES JUNIOR"]
-    ia = "JOSE JOAO DE ALBUQUERQUE CHAVES JUNIOR"
-    caso("22", "RQC6C25 · 'DE' inventado não é confirmado", validar_docs.no_ocr(ia, texto) and validar_docs.nome_no_ocr(ia, texto)[0], False)
-    caso("22b", "RQC6C25 · vale o nome impresso", validar_docs.nome_no_ocr(ia, texto)[1], "JOSE JOAO ALBUQUERQUE CHAVES JUNIOR")
-    caso("22c", "nome igual ao impresso confirma", validar_docs.nome_no_ocr("JOSE JOAO ALBUQUERQUE CHAVES JUNIOR", texto)[0], True)
+    texto = [(t, .99) for t in ("REPUBLICA FEDERATIVA DO BRASIL", "CARTEIRA NACIONAL DE HABILITACAO", "NOME", "JOSE JOAO ALBUQUERQUE CHAVES JUNIOR")]
+    impresso, ia = "JOSE JOAO ALBUQUERQUE CHAVES JUNIOR", [{"v": "JOSE JOAO DE ALBUQUERQUE CHAVES JUNIOR", "de": "ia", "conf": 0, "doc": "CNH"}]
+    caso("22", "RQC6C25 · 'DE' inventado pela IA não acusa o card", arbitro.decidir_nome(impresso, ia, texto)["st"], "ok")
+    caso("22b", "RQC6C25 · vale o nome impresso", arbitro.decidir_nome("", ia, texto)["v"], impresso)
+    caso("22c", "nome igual ao impresso confirma", arbitro.decidir_nome("", [{**ia[0], "v": impresso}], texto)["st"], "sugerido")
 
     print("— Km (logs 'A IA preencheu')")
     caso("km1", "Aproximadamente 279.703 km", km_numero("Aproximadamente 279.703 km"), 279703)

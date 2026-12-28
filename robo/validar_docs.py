@@ -1,10 +1,11 @@
 """Certeza de verdade para o que a IA leu nos documentos (a "certeza" que a própria IA diz não vale como prova).
 
-1. CONTAS: dígito do CPF e do registro da CNH, datas que fazem sentido (idade, emissão × validade, 1ª habilitação),
-   CEP com 8 dígitos, categoria só com A–E, placa no formato antigo ou Mercosul. Conta que não fecha = a leitura está errada.
+1. CONTAS: datas que fazem sentido (idade, emissão × validade, 1ª habilitação), CEP com 8 dígitos, categoria só com A–E.
+   Conta que não fecha = a leitura está errada.
 2. SEGUNDA LEITURA: o OCR local (RapidOCR, grátis, nada sai do computador) lê a MESMA imagem que a IA usou.
    Os dois chegaram ao mesmo valor → confirmado. Só a IA achou → incerteza (vai para o registro).
    A imagem que o OCR do lote não leu (CNH enviada no espaço das chaves) é lida aqui e guardada em ocr_extra.json.
+Nome, CPF, nº da CNH, placa, chassi e renavam não passam por aqui: quem decide é o árbitro (robo/arbitro.py).
 """
 import json
 import re
@@ -12,34 +13,21 @@ from datetime import date, datetime
 
 from rapidfuzz import fuzz
 
-from . import regras
+from . import arbitro, formatar, regras
 
-# campo da tela → (documento, chave na leitura da IA). O RG é o CPF (RG não é mais usado).
-CAMPOS = {"clntFullName": ("cnh", "nome_completo"), "clntRegistration": ("cnh", "cpf"), "clntRG": ("cnh", "cpf"),
-          "clntExpdtDate": ("cnh", "data_emissao"), "clntCNH": ("cnh", "registro"), "clntfrstQual": ("cnh", "primeira_habilitacao"),
+# campo da tela → (documento, chave na leitura da IA)
+CAMPOS = {"clntRG": ("cnh", "rg"), "clntExpdtDate": ("cnh", "data_emissao"), "clntfrstQual": ("cnh", "primeira_habilitacao"),
           "clntCNHExpir": ("cnh", "validade"), "clntBirthdate": ("cnh", "data_nascimento"), "clntCNHCategory": ("cnh", "categoria"),
           "clntExpdt": ("cnh", "orgao_expedidor"),
           "clntAddressZipcode": ("comprovante", "cep"), "clntAddress": ("comprovante", "logradouro"),
           "clntAddressNumber": ("comprovante", "numero"), "clntAddressNeighborhood": ("comprovante", "bairro"),
-          "vhclClr": ("crlv", "cor"), "vhclFbrctnYrMdl": ("crlv", "ano_modelo"), "vhclBrand": ("crlv", "marca")}
+          "vhclClr": ("crlv", "cor"), "vhclFbrctnYrMdl": ("crlv", "ano_modelo"), "vhclBrand": ("crlv", "marca"),
+          "vhclType": ("crlv", "especie_tipo")}
 FOTO_DO_DOC = {"cnh": "CNH do associado", "crlv": "CRLV do veículo", "comprovante": "comprovante de endereço"}
 
 
 def _digitos(t):
     return re.sub(r"\D", "", str(t or ""))
-
-
-def cnh_valida(registro):
-    """Dígito verificador do nº de registro da CNH (conferido nos 5 gabaritos)."""
-    n = _digitos(registro).zfill(11)
-    if len(n) != 11 or n == n[0] * 11:
-        return False
-    desconto = 0
-    dv1 = sum(int(n[i]) * (9 - i) for i in range(9)) % 11
-    if dv1 >= 10:
-        dv1, desconto = 0, 2
-    x = sum(int(n[i]) * (1 + i) for i in range(9)) % 11
-    return f"{dv1}{0 if x >= 10 else x - desconto}" == n[-2:]
 
 
 def _data(t):
@@ -51,21 +39,13 @@ def _data(t):
 
 def contas(doc, chave, valor, lido):
     """Erro de conta da leitura (texto) ou "" se fecha / não há conta para esse campo. lido = tudo que a IA leu do documento."""
-    from .ocr import cpf_valido
-
     if not valor:
         return ""
     hoje = date.today()
-    if chave == "cpf":
-        return "" if cpf_valido(_digitos(valor)) else "o dígito verificador do CPF não fecha"
-    if chave == "registro":
-        return "" if cnh_valida(valor) else "o dígito verificador do registro da CNH não fecha"
     if chave == "cep":
         return "" if len(_digitos(valor)) == 8 else "CEP não tem 8 dígitos"
     if chave == "categoria":
         return "" if re.fullmatch(r"[A-E]{1,5}", str(valor).upper().replace(" ", "")) else "categoria fora de A–E"
-    if chave == "placa":
-        return "" if re.fullmatch(r"[A-Z]{3}\d[A-Z0-9]\d{2}", re.sub(r"\W", "", str(valor).upper())) else "placa fora do formato"
     if chave in ("data_nascimento", "data_emissao", "validade", "primeira_habilitacao"):
         d = _data(valor)
         if not d:
@@ -90,13 +70,25 @@ def _palavras(t):
 
 
 def no_ocr(valor, texto):
-
+    """O OCR leu esse valor no documento? texto = lista de linhas. None: não dá para dizer."""
     if not texto or not valor:
         return None
-    linhas = [regras.sem_acento(t).upper() for t in texto]
+    linhas = [regras.sem_acento(t) for t in texto]
     d = _digitos(valor)
     if len(d) >= 8 and len(d) >= len(re.sub(r"\s", "", str(valor))) - 4:  # CPF, registro, datas, CEP
         return d in "".join(_digitos(t) for t in linhas) or any(d in _digitos(t) for t in linhas)
+    # o valor todo na mesma linha, mesmo grudado ("RUADASPALMEIRAS,115"). O número não pode continuar (RUA 10 não é RUA 100),
+    # e valor curto não pode ser pedaço de outra palavra ("PC GO" em "PCGOIANIA")
+    partes = re.findall(r"[A-Z]+|\d+", regras.sem_acento(str(valor)))
+    tamanho = len("".join(partes))
+    if tamanho >= 4:
+        borda = lambda parte: r"\d" if parte.isdigit() else "A-Z" if tamanho < 6 else ""
+        antes, depois = borda(partes[0]), borda(partes[-1])
+        inteiro = (f"(?<![{antes}])" if antes else "") + r"\W*".join(partes) + (f"(?![{depois}])" if depois else "")
+        if any(re.search(inteiro, t) for t in linhas):
+            return True
+    if d:  # "RUA 5", RG curto: com número no meio, só o valor inteiro vale (um dígito trocado é outra rua, outro RG)
+        return False
     palavras = _palavras(valor)
     if not palavras:
         return None
@@ -106,79 +98,81 @@ def no_ocr(valor, texto):
     return all(p in soltas or len(p) >= 4 and (p in colado or any(fuzz.ratio(p, s) >= 85 for s in soltas)) for p in palavras)
 
 
-def nome_no_ocr(valor, texto):
-    """Nome: (confirmou, nome que o OCR leu). Vale a SEQUÊNCIA inteira numa linha (ou duas seguidas), palavra por palavra.
-    Palavra solta não serve: "DE" aparece em toda CNH ("NACIONAL DE HABILITAÇÃO"), e assim um "DE" inventado pela IA
-    passava como confirmado. Se o OCR tem o nome só sem/com uma preposição a mais, devolve a versão do OCR."""
-    if not texto or not valor:
-        return None, ""
-    alvo = _palavras(valor)
-    linhas = [regras.sem_acento(t).upper() for t in texto]
-    trechos = linhas + [f"{a} {b}" for a, b in zip(linhas, linhas[1:])]
-    igual = lambda a, b: a == b or len(a) >= 4 and fuzz.ratio(a, b) >= 85
-    colado = re.sub(r"[^A-Z]", "", "".join(alvo))
-    for t in trechos:
-        p = _palavras(t)
-        for i in range(len(p) - len(alvo) + 1):  # o nome pode vir com o rótulo na mesma linha ("NOME JOSE ...")
-            if all(igual(a, b) for a, b in zip(alvo, p[i:i + len(alvo)])):
-                return True, ""
-        if re.sub(r"[^A-Z]", "", t) == colado:  # OCR grudou as palavras
-            return True, ""
-    preposicoes = {"DE", "DA", "DO", "DOS", "DAS", "E"}
-    sem = [a for a in alvo if a not in preposicoes]
-    for t in trechos:
-        p = _palavras(t)
-        fortes = [(i, x) for i, x in enumerate(p) if x not in preposicoes]  # posição na linha de cada palavra "de verdade"
-        for k in range(len(fortes) - len(sem) + 1):
-            janela = fortes[k:k + len(sem)]
-            if sem and all(igual(a, b) for a, (_, b) in zip(sem, janela)):
-                # mesmas palavras, preposição diferente: vale o que está impresso
-                return False, " ".join(p[janela[0][0]:janela[-1][0] + 1])
-    return False, ""
+TIPOS_DE_RUA = {"AVENIDA", "ALAMEDA", "TRAVESSA", "ESTRADA", "RODOVIA", "PRACA", "VIELA"}
 
 
-def ocr_da_imagem(pasta_card, rotulo, caminho, ocr):
-    """Texto do OCR local da imagem: o que o lote já leu, ou lê agora (girando: documento de lado) e guarda."""
-    if rotulo in ocr:
-        return ocr[rotulo].get("texto") or []
+def numero_no_ocr(numero, rua, texto):
+    """O número da casa está na linha da rua, depois do nome dela? Solto não prova nada: "12" aparece em qualquer data.
+    Medido em 28/12/2026: em 31 dos 32 comprovantes em que o OCR leu a rua e o número, os dois estavam na mesma linha."""
+    if not numero:
+        return None
+    nomes = [p for p in re.findall(r"[A-Z]{4,}", regras.sem_acento(rua or "")) if p not in TIPOS_DE_RUA]
+    for linha in map(regras.sem_acento, texto):
+        fim = max((linha.find(p) + len(p) for p in nomes if p in linha), default=0)
+        if fim and re.search(rf"(?<!\d)0*{numero}(?!\d)", linha[fim:]):
+            return True
+    return False
+
+
+def categoria_no_ocr(categoria, registro, texto):
+    """A categoria está escrita no campo dela? "AB", "AD"... só aparecem ali. Uma letra sozinha também está na tabela do verso
+    (A, B, C, D, BE...): só vale a primeira solta, perto do rótulo CAT. HAB. ou do número do registro."""
+    linhas = [regras.sem_acento(t) for t in texto]
+    registro = _digitos(registro)
+    if not categoria:
+        return None
+    if registro and any(re.search(rf"{registro}\W*{categoria}(?![A-Z])", t) for t in linhas):
+        return True
+    soltas = [(i, m[1]) for i, t in enumerate(linhas) if (m := re.fullmatch(r"\W*([A-E]{1,2})\W*", t))]
+    if len(categoria) > 1:
+        return categoria in {letra for _, letra in soltas}
+    campo = [i for i, t in enumerate(linhas) if "CAT" in t and "HAB" in t or registro and registro in _digitos(t)]
+    return bool(soltas) and soltas[0][1] == categoria and any(abs(soltas[0][0] - i) <= 8 for i in campo)
+
+
+def linhas_da_imagem(pasta_card, rotulo, caminho, ocr, de_novo=False):
+    """[(texto, nitidez)] do OCR local: o que o lote já leu, ou lê agora (girando: documento de lado) e guarda em ocr_extra.json.
+    de_novo: a segunda leitura, ampliada, da foto que deixou dúvida. Leitura guardada antes de existir a nitidez entra com
+    0,5: só confirma, nunca prova sozinha."""
+    lido = ocr.get(rotulo)
+    if lido and not de_novo:
+        return arbitro.linhas_lidas(lido)
     cache = pasta_card / "ocr_extra.json"
     extra = json.loads(cache.read_text(encoding="utf-8")) if cache.exists() else {}
-    if rotulo not in extra:
-        import cv2
-        from .motor_ocr import RapidOCR
-
+    chave = f"{rotulo} · 2ª leitura" if de_novo else rotulo
+    if chave not in extra:
+        from .motor_ocr import ler_de_novo, ler_girando
         from .ocr import ler_imagem
 
-        img = ler_imagem(caminho)
-        textos, leitor = [], RapidOCR()
-        for g in ((img, cv2.rotate(img, cv2.ROTATE_90_CLOCKWISE), cv2.rotate(img, cv2.ROTATE_90_COUNTERCLOCKWISE))
-                  if img is not None else ()):
-            lidas = [r[1] for r in (leitor(g)[0] or [])]
-            if sum(map(len, lidas)) > sum(map(len, textos)):
-                textos = lidas
-        extra[rotulo] = textos
+        img = ler_imagem(caminho) if caminho else None
+        extra[chave] = [] if img is None else ler_de_novo(img) if de_novo else ler_girando(img)[0]
         cache.write_text(json.dumps(extra, ensure_ascii=False), encoding="utf-8")
-    return extra[rotulo]
+    return [(x, .5) if isinstance(x, str) else tuple(x) for x in extra[chave]]
 
 
-def checar(pasta_card, docs, imagens, ocr):
-    """Para cada campo da tela lido pela IA: {"erro": conta que não fecha, "ocr": True (confirmou) / False / None}."""
-    resultado = {}
-    textos = {}
+def checar(docs, linhas_de, no_card=lambda nome: "", hoje=None):
+    """Para cada campo da tela lido pela IA: {"v": o valor que vale (nas datas pode não ser o da IA), "erro": conta que não
+    fecha, "ocr": True (confirmou) / False / None, "por": o que explicar para a analista}.
+    linhas_de(rótulo) → [(texto, nitidez)] que o OCR leu na foto · no_card(campo) → valor no card · hoje = criação do card."""
+    resultado, fotos = {}, docs.get("_fotos") or {}
+    da_cnh, datas = docs.get("cnh") or {}, {}
+    if da_cnh and fotos.get(FOTO_DO_DOC["cnh"]):  # cada data no campo dela: a IA troca uma pela outra
+        tela = {chave: nome for nome, (_, chave) in CAMPOS.items() if chave in arbitro.DATAS_CNH}
+        datas = arbitro.datas_da_cnh(da_cnh, linhas_de(fotos[FOTO_DO_DOC["cnh"]]), {k: no_card(n) for k, n in tela.items()}, hoje or date.today())
+        da_cnh = {**da_cnh, **{k: d["v"] for k, d in datas.items()}}
     for nome, (doc, chave) in CAMPOS.items():
-        lido = docs.get(doc) or {}
-        valor = lido.get(chave)
-        rotulo = (docs.get("_fotos") or {}).get(FOTO_DO_DOC[doc])
+        lido = da_cnh if doc == "cnh" else docs.get(doc) or {}
+        valor, rotulo = lido.get(chave), fotos.get(FOTO_DO_DOC[doc])
         if not valor or not rotulo:
             continue
-        if rotulo not in textos:
-            try:
-                textos[rotulo] = ocr_da_imagem(pasta_card, rotulo, imagens.get(rotulo), ocr)
-            except Exception:
-                textos[rotulo] = []
-        if nome == "clntFullName":
-            confirmou, do_ocr = nome_no_ocr(valor, textos[rotulo])
-            resultado[nome] = {"erro": "", "ocr": confirmou, "ocr_valor": do_ocr}
-            continue
-        resultado[nome] = {"erro": contas(doc, chave, valor, lido), "ocr": no_ocr(valor, textos[rotulo])}
+        textos = [t for t, _ in linhas_de(rotulo)]
+        if chave in datas:
+            confirmou = datas[chave]["prova"]
+        elif chave == "categoria":
+            confirmou = categoria_no_ocr(re.sub(r"[^A-E]", "", str(valor).upper()), lido.get("registro"), textos)
+        elif chave == "numero":
+            confirmou = numero_no_ocr(formatar.numero_da_casa(valor), lido.get("logradouro"), textos)
+        else:
+            confirmou = no_ocr(valor, textos)
+        resultado[nome] = {"v": valor, "erro": contas(doc, chave, valor, lido), "ocr": confirmou, "por": datas.get(chave, {}).get("por", "")}
     return resultado

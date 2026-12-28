@@ -10,6 +10,7 @@ empresa:
 servidor:
   porta: 8780
   simultaneos: 4   # cards ao mesmo tempo (um por analista + o automático); cada um abre um navegador
+  # evals_horarios: "12:30, 19:00"   # quando o robô confere se acertou (robo/evals.py); "não" desliga. Sem a linha: estes horários
 
 # Como a empresa aparece no painel da extensão, nos selos do funil e no /admin.
 visual:

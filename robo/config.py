@@ -148,6 +148,9 @@ PORTA_EMPRESA = int((EMPRESA_CFG.get("servidor") or {}).get("porta") or 0) or No
 # Cada card abre um navegador (~300 MB). O OCR é um só e lê um documento por vez (robo/motor_ocr.py).
 # config.yaml servidor.simultaneos > .env simultaneos= > 4.
 SIMULTANEOS = max(1, int((EMPRESA_CFG.get("servidor") or {}).get("simultaneos") or ENV.get("simultaneos") or 4))
+# Horários em que o servidor confere sozinho se o robô acertou (robo/evals.py): depois do trabalho da manhã e da tarde.
+# config.yaml servidor.evals_horarios > .env evals_horarios= > 12:30 e 19:00. "não" desliga.
+EVALS_HORARIOS = (EMPRESA_CFG.get("servidor") or {}).get("evals_horarios") or ENV.get("evals_horarios") or "12:30, 19:00"
 
 
 def card_liberado(analistas):

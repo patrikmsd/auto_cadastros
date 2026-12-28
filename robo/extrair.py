@@ -64,7 +64,7 @@ def campos_cnh(ocr, img, rotulos=None):
             texto, valor = _abaixo(rotulo, caixas, val_re)
             if not valor:
                 continue
-            if campo == "identidade":  # "70864798105SSP GO" → RG, órgão, UF
+            if campo == "identidade":  # "12345678909SSP GO" → RG, órgão, UF
                 m = re.search(r"(\d{5,})\s*" + ORGAOS + r"?\s*/?\s*([A-Z]{2})?", texto.upper())
                 campos["rg"] = m.group(1)
                 if m.group(2):

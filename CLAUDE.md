@@ -10,6 +10,7 @@ documentos, usa IA (OpenAI `gpt-6-luna`) para fotos, FIPE, tabela e documentos, 
 |---|---|
 | `python -m robo.assistente --rede` | **Produção.** Servidor com fila (porta 8780) + extensão do Chrome (`extensao/`) que mostra o resultado dentro do card |
 | `python -m robo.lote` | Confere em lote os cards da semana no filtro das analistas (só leitura) |
+| `python -m robo.evals` | Mede se o robô acertou, contra o que ficou salvo no CRM (só leitura, sem IA). No servidor roda sozinho às 12:30 e 19:00; resultado em `/admin#evals` |
 | `python -m robo.demo` | Um card, etapa por etapa, com painel ao vivo (http://127.0.0.1:8765). Grava só no card de teste `62qVR7BlEy` |
 | `python -m robo.painel robo/saida/<pasta>` | Revê uma execução gravada |
 | `comparar_mistral`, `comparar_ocr_llm`, `testar_casos` | Comparações antigas (Mistral × RapidOCR, OCR × IA). Guardadas porque justificam a escolha do OCR de hoje; nada em produção chama |
@@ -56,6 +57,8 @@ Incertezas: `robo/saida/incertezas.csv`. Observações dos analistas: banco SQLi
   liberados (`gravar_cards=` no `.env`; sem ele, só o card de teste `62qVR7BlEy`). Sem o login dela, nada é enviado.
 - Toda chamada de IA registra o custo (`robo/custo_ia.py`); modelo novo precisa entrar em `PRECOS`.
 - Toda leitura sem certeza vai para `incertezas.anotar(...)`.
+- O robô só preenche e só acusa erro **com prova** (`robo/arbitro.py`). Nome (CAIXA ALTA, sem acento) e combustível ("Flex")
+  saem de `robo/formatar.py`, nunca da IA.
 - FIPE: a do mês em que a cotação foi feita.
 - Antes de mover ou refatorar estrutura, explicar em linguagem simples e esperar aprovação.
 
@@ -69,6 +72,51 @@ Dados que mudam e precisam ser atualizados à mão: `robo/regras/tabela_aceitaca
 em `robo/custo_ia.py` (marcado como não confirmado: conferir na fatura).
 
 ## Histórico de mudanças
+
+### 2026-12-28 · só preenche e só acusa com prova, nome e Flex por script, evals (extensão 0.18.0) · **branch `regras-por-empresa`, fora de produção**
+
+Origem: 20 observações da Barbara e da Cintia (09 a 21/12), 6 problemas. Causa principal: uma leitura só (da IA ou do OCR)
+valia como verdade, para preencher e para acusar.
+- **`robo/arbitro.py`** junta todas as leituras de um campo (texto do PDF, faixa do verso da CNH, OCR com a nitidez, IA,
+  chassi gravado) e decide `ok`, `sugerido`, `diverge` ou `conferir`. Prova = texto do PDF, faixa da CNH, OCR nítido, dígito
+  verificador que fecha ou duas origens iguais. Leitura impossível nem entra. Sem prova: `conferir`, com botão no próprio
+  campo, fora do "Preencher tudo". `arbitro.validar(campos)` é a última coisa do `montar`: campo vazio nunca sai "certo" e
+  valor sem prova nunca entra no "Preencher tudo". **Mudou uma regra que decide valor? Mude a data em `arbitro.VERSAO`.**
+- Datas da CNH: a IA troca uma pela outra e o OCR "confirmava", porque a data está mesmo escrita no documento.
+  `datas_da_cnh` só aceita a data que o OCR também leu e que combina com as outras três (18 anos, ordem, validade até 10 anos).
+- Segunda fonte: km = OCR do painel ou outra foto; câmbio = nome na FIPE; sexo = faixa da CNH ou outra foto. Km, câmbio,
+  categoria e sexo que só a IA leu ganham botão próprio. Card de empresa (CNPJ): CNH do responsável, menos o nome e o CPF.
+- **`robo/formatar.py`**, sem IA: nome em CAIXA ALTA e sem acento; álcool/etanol + gasolina = "Flex". Vale também para o que
+  já está no card (`substitui`: troca campo preenchido, letra por letra) e para o que a analista digita na mesa de revisão.
+- **Documento chegava deitado à IA (já acontecia em produção)**: o lado era escolhido por quem desse mais letras, e o
+  RapidOCR também lê texto deitado. De 117 documentos principais, 21 iam na posição errada, 16 deles virados pelo próprio robô.
+  `motor_ocr.giros` agora procura o texto na foto como veio e girada, e lê uma amostra nos dois sentidos. Conferido em 119
+  documentos reais chegando em 3 posições: 118 saem sempre do mesmo lado; o outro, quase sem texto, só falha se chegar de cabeça
+  para baixo. A selfie nunca é girada para a IA.
+- **Print de iPhone (PNG de 16 bits por cor; também em produção)**: o OCR lia chuvisco e a cópia girada ia branca para a IA, que
+  respondia "ilegível" (CNH-e e CRLV-e do CNX9282, CNH-e do TXH6G67). Eram 6 imagens em 4 de 61 cards. `ocr.ler_imagem`
+  converte para 8 bits, e também gira a foto que traz a rotação só anotada no arquivo (EXIF).
+- **Número da casa (também em produção)**: o robô juntava todos os dígitos do campo ("656 AP 1" virava 6561, "S/N, CASA - 01"
+  virava 1). `formatar.numero_da_casa` pega só o número, e "S/N" no comprovante confirma o "0" ou "00" do card. Prova = o número
+  na linha da rua (`validar_docs.numero_no_ocr`): um "12" solto aparece em qualquer data. Em `no_ocr`, valor com número no meio
+  ("RUA 5", RG curto) só é confirmado inteiro, na mesma linha.
+- **Evals** (`robo/evals.py`, `/admin#evals`): 12:30 e 19:00 (`servidor.evals_horarios` no config.yaml > `evals_horarios=` no
+  `.env`; "não" desliga; com `--local` só no botão). Sem IA. Roda os casos fixos e reabre no CRM, só leitura, até 30 cards que
+  saíram do filtro das analistas. Tabelas `evals` e `evals_campos` no assistente.db, `salvo_no_crm.json` na pasta do card.
+  "difere do documento" (o robô tinha prova e ficou salvo outro valor) sai da conta e aparece em lista própria. Nos 7 casos
+  reais o errado era o card: 5 conferidos a olho no documento, 2 câmbios pelo nome da FIPE e pela foto.
+- Extensão 0.18.0 e mesa de revisão: "certo" e "precisa olhar" no lugar de "confere" e "conferir", que se confundiam; campo
+  que ficou vazio na tela mostra "vazio"; "está errado" virou "o robô errou" e "o card estava errado".
+- `gpt.py`: da 2ª tentativa em diante a OpenAI só tinha 5 a 20 s para responder (a mesma variável servia para a pausa e para
+  o limite). Conta sem crédito falha na hora, com o motivo, e o card sai com o que o OCR leu. `incertezas.cnh_valida` recusava
+  algumas CNHs válidas.
+- **Medido** em 38 cards terminados, contra o que ficou salvo no CRM (mesmas fotos e mesma leitura da IA, código antigo × novo):
+  acerto 97,6% → 99,7%; inventado no "Preencher tudo" 11 → 0; acusou à toa 7 → 1; deixou passar 4 → 0. Erros que sobraram: cor
+  (TGE3G19) e categoria (UHA8I52) lidas só pela IA, e a tabela do TGE3G19.
+- Testes sem CRM e sem IA: `testar_arbitro` 81, `testar_evals` 52, `testar_giro` 15, `testar_feedback` 36 (4 conferências
+  apontadas para o árbitro). Extensão no Chromium do Playwright com um card inventado: 23 de 23.
+- **Não testado**: leitura nova pela IA com os documentos em pé (a chave da OpenAI deste PC está sem crédito) e a extensão no
+  Chrome das analistas. Ao subir: recarregar a extensão em cada PC.
 
 ### 2026-12-28 · limpeza do que não era usado
 

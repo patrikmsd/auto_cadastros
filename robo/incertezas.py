@@ -55,17 +55,20 @@ def renavam_valido(renavam):
 
 
 def cnh_valida(registro):
-    d = re.sub(r"\D", "", registro)
+    """Dígitos verificadores do nº de registro da CNH (11 números)."""
+    d = re.sub(r"\D", "", str(registro or ""))
     if len(d) != 11 or len(set(d)) == 1:
         return False
     n = list(map(int, d))
-    dv1 = sum(x * p for x, p in zip(n[:9], range(9, 0, -1))) % 11
+    dv1 = sum(x * p for x, p in zip(n, range(9, 0, -1))) % 11
     desconto = 0
     if dv1 >= 10:
         dv1, desconto = 0, 2
-    resto = sum(x * p for x, p in zip(n[:9], range(1, 10))) % 11
-    dv2 = 0 if resto >= 10 else resto - desconto
-    return [dv1, dv2] == n[9:] or [dv1, dv2 % 11] == n[9:]
+    dv2 = sum(x * p for x, p in zip(n, range(1, 10))) % 11
+    dv2 = 0 if dv2 >= 10 else dv2 - desconto
+    if dv2 < 0:  # com o desconto a conta fica negativa: soma 11 (sem isto, CNH válida era recusada)
+        dv2 += 11
+    return [dv1, 0 if dv2 >= 10 else dv2] == n[9:]
 
 
 def iguais_parecidos(a, b):
