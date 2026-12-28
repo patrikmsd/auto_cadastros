@@ -7,3 +7,5 @@ __pycache__/
 .claude/settings.local.json
 extensao.zip
 *.log
+docs/fontes/valle/
+docs/feedback-barbara.txt

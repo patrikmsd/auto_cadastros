@@ -110,7 +110,7 @@ A porta 8780 é HTTP sem criptografia: **use só na rede interna, nunca aberta p
 | `extensao/` | a extensão do Chrome que mostra o resultado dentro do card |
 | `servidor/` | o instalador do serviço no Ubuntu |
 | `testes/amostras/` | vistorias reais usadas nos testes (fora do Git) |
-| `docs/` | o diagnóstico do feedback das analistas, os desenhos de fluxo (`docs/diagramas/`) e os documentos de origem das regras (`docs/fontes/`) |
+| `docs/` | o diagnóstico do feedback das analistas e os documentos de origem das regras (`docs/fontes/`) |
 
 ## 4. Regras de cadastro: duas fontes
 

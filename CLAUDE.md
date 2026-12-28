@@ -70,6 +70,12 @@ em `robo/custo_ia.py` (marcado como não confirmado: conferir na fatura).
 
 ## Histórico de mudanças
 
+### 2026-12-28 · limpeza do que não era usado
+
+- Apagada `docs/diagramas/` (4 desenhos de outubro, desatualizados; continuam no histórico do Git, commit `6952405`).
+- `TABELA ACEITAÇÃO ANCORE 2026 - 22-05-2026.pdf` foi da raiz para `docs/fontes/`: o robô lê o `.txt` de `robo/regras/`.
+- `docs/fontes/valle/` e `docs/feedback-barbara.txt` entraram no `.gitignore`: têm dado pessoal e o repositório é público.
+
 ### 2026-12-18 · triagem do feedback das analistas por IA (`robo/triagem_feedback.py`) · teste, nada em produção
 
 - Ideia do Patrik: um modelo lê tudo o que as analistas mandam, compara com o que o robô já faz e decide se cada
