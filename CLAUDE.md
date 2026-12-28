@@ -62,13 +62,46 @@ Incertezas: `robo/saida/incertezas.csv`. Observações dos analistas: banco SQLi
 ## Configuração (`.env` na raiz, fora do Git)
 
 `powercrm`, `login`, `password` (login automático do robô), `api_gpt`, `api_mistral`, `apigoogle`, `anthropic_api_key`,
-`admin_senha` (página /admin), `fipe_api` (fipe.api.br), opcionais `gravar_cards` (fase 2: `todos` ou códigos), `empresa`, `gpt_modelo`, `fipe_modelo`, `dolar`, `robo_modo`.
+`admin_senha` (página /admin), `fipe_api` (fipe.api.br), opcionais `gravar_cards` (fase 2: `todos` ou códigos), `empresa`, `gpt_modelo`, `fipe_modelo`, `dolar`, `robo_modo`, `limpeza_dias` (apaga fotos e documentos antigos; ver abaixo).
 
 Dados que mudam e precisam ser atualizados à mão: `robo/regras/tabela_aceitacao_22-05-2026.txt`, `NOMES_ANALISTAS` em
 `robo/config.py` (analista nova sem nome ali → o robô abre os cards dela), as planilhas da raiz e o preço do `gpt-6-luna`
 em `robo/custo_ia.py` (marcado como não confirmado: conferir na fatura).
 
 ## Histórico de mudanças
+
+### 2026-12-18 · triagem do feedback das analistas por IA (`robo/triagem_feedback.py`) · teste, nada em produção
+
+- Ideia do Patrik: um modelo lê tudo o que as analistas mandam, compara com o que o robô já faz e decide se cada
+  caso vira regra no código (barata, fixa), regra no prompt (precisa de interpretação), as duas, ou não vira regra
+  (já existe, caso pontual, falta informação). Sai uma proposta; ninguém aplica nada sozinho.
+- `python -m robo.triagem_feedback --feedback docs/feedback-barbara.txt --versao e71b0ff [--provedor gpt|claude]`:
+  o "o que já existe" é o código e os prompts do robô na versão pedida do Git (ARQUIVOS no topo do script).
+  Saída em `robo/saida/triagem/<data-hora>/` (`triagem.json` e `triagem.md`). Custo registrado.
+- Teste: `python -m robo.testar_triagem` compara com o que foi feito de verdade nos 26 casos da Barbara (gabarito
+  tirado do diagnóstico). `e71b0ff` é o robô de 27/11, antes das correções: o modelo julga como se fosse aquele dia.
+- `gpt.perguntar_gpt_json` aceita `espera=` (padrão 300 s, como antes); `claude-sonnet-5-5` entrou em `PRECOS`.
+- **Ainda não rodado**: a rede do ambiente de teste bloqueia a OpenAI e a Anthropic. Rodar no PC.
+
+### 2026-12-18 · limpeza das fotos e documentos antigos (`robo/limpeza.py`)
+
+- Problema: as fotos e os documentos de cada card (CNH, CRLV, comprovante, selfie com documento) nunca eram apagados.
+  Ficam em `testes/amostras/<placa>` (o robô de produção baixa ali, junto com as amostras de teste) e em `robo/saida`.
+  Neste PC já eram 545 MB + 224 MB. Dado pessoal guardado sem prazo, e disco enchendo.
+- `python -m robo.limpeza --dias 90` mostra o que sairia; com `--apagar`, apaga. Só imagem e PDF com mais de N dias.
+  Os textos ficam (resultado.json, índice, banco, custos, incertezas): histórico e acurácia continuam.
+  Foto apagada some do painel e da mesa de revisão; analisar o card de novo baixa outra vez.
+- Nunca apaga: pasta com arquivo `.manter`, amostra com `gabarito.json` e a `PKD6E70`. Mínimo de 7 dias.
+- Automático: `limpeza_dias=90` no `.env` do servidor. O assistente limpa ao ligar e depois a cada 24 h, e escreve
+  o resumo no log. Sem a linha, nada é apagado sozinho.
+- O prazo (90 dias?) é decisão do negócio. Antes da primeira limpeza neste PC, pôr `.manter` em
+  `robo/saida/prints-feedback-barbara-20261127/` se os prints devem ficar.
+- Junto: `assistente.py` voltou a abrir no Python 3.10 (uma f-string da análise automática só abria no 3.12) e
+  saíram 11 imports e f-strings sem uso. Testes: `testar_limpeza` 10/10, `testar_feedback` 36/36,
+  `teste_fonte_regras` 16/16. Não testado: rodando dentro do serviço no Ubuntu.
+- Raiz arrumada: as 2 páginas salvas do PowerCRM foram para `docs/fontes/valle/` e o `feedback-barbara.txt` para
+  `docs/`. Apagados `Extensão V5.zip` (sai de novo compactando `extensao/`) e `FORMULARIO-VALLE-O-QUE-FALTA.xlsx`
+  (cópia em `Shared/padrao-dados-powercrm/`).
 
 ### 2026-12-17 · mesa de revisão fase 2: gravar no CRM com o login da analista · **branch `regras-por-empresa`, fora de produção**
 
@@ -242,7 +275,7 @@ em `robo/custo_ia.py` (marcado como não confirmado: conferir na fatura).
   e `escolha_tabela.csv` virou **opcional**: a ANCORE mantém o dela, a Valle não tem. Regra geral nova no prompt:
   tabela especial de 10% nunca é escolhida sozinha.
 - `valle/regras/tabelas_crm.csv`: 61 linhas da tela "Tabelas de Preços" do PowerCRM da Valle (páginas salvas pelo
-  Patrik na raiz, `(12) Power CRM (16_12_2026 ...).html`; o "+N" da coluna Regionais está no `data-content` do HTML).
+  Patrik, hoje em `docs/fontes/valle/(12) Power CRM (16_12_2026 ...).html`; o "+N" da coluna Regionais está no `data-content` do HTML).
   Regionais: DENTRO 20, FORA 20, PERNAMBUCO 19, CAMINHÕES 2. FORA = DENTRO + 1% nas tabelas comuns. PERNAMBUCO
   não tem LEVES híbrido. Não tem Commander, implemento, Caminhões 5% nem Uber especial.
 - **A Valle não numera as tabelas** ("LEVES (7%) (HIBRIDO)", não "01 - LEVES (4%)"): `codigo` aceita vazio no

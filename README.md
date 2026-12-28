@@ -34,7 +34,11 @@ password=senha-do-robo
 empresa=ANCORE PROTEÇÃO VEICULAR
 api_gpt=chave-da-openai
 admin_senha=senha-da-tela-de-administracao
+limpeza_dias=90
 ```
+
+`limpeza_dias` apaga sozinho, uma vez por dia, as fotos e os documentos dos cards com mais desses dias.
+Sem a linha, nada é apagado. Para ver antes o que sairia: `python -m robo.limpeza --dias 90`.
 
 ### Rodar
 

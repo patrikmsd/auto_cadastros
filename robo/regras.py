@@ -260,7 +260,7 @@ def verificar(card, pasta_fotos=None, ler_fotos=True):
         if "RIBEIRÃO PRETO" in regional_cidade or "SP2 FORA" in regional_cidade:
             motivos.append(f"moto na regional {regional_cidade.split(' –')[0]}")
     elif valor and valor > 150_000:
-        motivos.append(f"valor acima de R$150 mil")
+        motivos.append("valor acima de R$150 mil")
     if tipo(card) == "leve" and "SP2 FORA" in regional_cidade and valor and valor >= 75_000:
         motivos.append("carro ≥ R$75 mil no SP2 FORA")
     rastreador = reais(card.get("_rastreador_no_card"))

@@ -7,7 +7,6 @@ Uso:  python -m robo.testar_feedback
 import json
 import sys
 from datetime import date
-from pathlib import Path
 
 from . import assistente, config, incertezas, regras, validar_docs
 from .analisar_fotos import km_numero

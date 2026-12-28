@@ -23,6 +23,7 @@ PRECOS = {
     "gpt-5.6-luna": (0.20, 0.02, 1.20),  # preço de 30/07/2026
     "gpt-6-luna": (0.10, 0.01, 0.50),  # não confirmado na página da OpenAI: conferir na fatura
     "gpt-6-sol": (2.00, 0.20, 10.00),  # idem (fontes de terceiros, out/2026)
+    "claude-sonnet-5-5": (2.00, 0.20, 10.00),  # tabela da Anthropic (out/2026); gravação de cache custa 2,50 e não entra na conta
 }
 PRECOS_PAGINA = {  # OCR cobrado por página: US$ por 1.000 páginas (só texto, com extração estruturada)
     "mistral-ocr": (4.00, 5.00),  # OCR 4/4.1, fontes de terceiros (nov/2026): conferir em mistral.ai/pricing

@@ -7,7 +7,6 @@ Uso:  python -m robo.conferir                      (até 3 cards livres da seman
 Só leitura: a trava bloqueia qualquer gravação no PowerCRM.
 """
 import argparse
-import json
 from datetime import datetime
 
 from playwright.sync_api import sync_playwright

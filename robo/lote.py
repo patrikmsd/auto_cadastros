@@ -23,7 +23,6 @@ O demo (robo.demo) continua igual: este script só reaproveita as peças dele.
 import argparse
 import csv
 import json
-import re
 import sys
 import time
 import traceback
