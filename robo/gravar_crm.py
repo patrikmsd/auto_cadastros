@@ -104,12 +104,13 @@ def entrar(quem, email, senha):
         raise ValueError("e-mail ou senha grandes demais")
     from playwright.sync_api import sync_playwright
 
-    from .sessao import EMPRESA, esperar
+    from .sessao import EMPRESA, dispensar_avisos, esperar
 
     with _ENTRANDO, sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         try:
             ctx = browser.new_context(viewport={"width": 1500, "height": 900})
+            dispensar_avisos(ctx)
             page = ctx.new_page()
             esperar(page, lambda: page.goto(f"{config.BASE_URL}/company/dashboard", wait_until="domcontentloaded",
                                             timeout=45_000), maximo=3000)
@@ -351,7 +352,7 @@ def _executar(codigo, res, itens, quem):
     from playwright.sync_api import sync_playwright
 
     from .explorar import gravar_rede
-    from .sessao import esperar
+    from .sessao import dispensar_avisos, esperar
 
     sessao, _ = _arquivos(quem)
     trava = Trava()
@@ -361,6 +362,7 @@ def _executar(codigo, res, itens, quem):
         try:
             ctx = browser.new_context(storage_state=str(sessao), viewport={"width": 1500, "height": 900})
             ctx.route("**/*", trava)
+            dispensar_avisos(ctx)
             rede = gravar_rede(ctx)
             page = ctx.new_page()
             esperar(page, lambda: page.goto(f"{config.BASE_URL}/company/dashboard", wait_until="domcontentloaded",

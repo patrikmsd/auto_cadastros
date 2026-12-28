@@ -192,6 +192,43 @@ def garantir_empresa(page, empresa=None, id_esperado=None):
     return True
 
 
+AVISO_CONFIRMAR_EMAIL = "#emailConfirmationPrompt"
+
+
+def _fechar_aviso_email(page):
+    """Clica em "Agora não" (ou no X); se não der, tira o modal da página. Só fecha a janela: não confirma nada."""
+    aviso = page.locator(AVISO_CONFIRMAR_EMAIL)
+    try:
+        botao = aviso.get_by_role("button", name=re.compile(r"agora n[ãa]o", re.I))
+        if botao.count() == 0:
+            botao = aviso.locator("button.close, [data-dismiss=modal], [aria-label*=lose i]")
+        botao.first.click(timeout=5_000, no_wait_after=True)
+        aviso.wait_for(state="hidden", timeout=5_000)
+    except Exception:
+        page.evaluate("""() => {
+            document.querySelector('#emailConfirmationPrompt')?.remove();
+            document.querySelectorAll('.modal-backdrop').forEach(e => e.remove());
+            if (!document.querySelector('.modal.in, .modal.show')) document.body.classList.remove('modal-open');
+        }""")
+
+
+def dispensar_avisos(ctx):
+    """22/12/2026: o PowerCRM passou a abrir o modal "Confirme seu e-mail" (#emailConfirmationPrompt) logo depois do
+    login, por cima de tudo: a escolha da empresa e o clique nos cards ficaram bloqueados ("subtree intercepts
+    pointer events") e as análises pararam nas duas empresas. Registra em toda aba deste contexto (inclusive as que a
+    escolha de empresa abrir depois) um handler que fecha o modal sempre que ele aparecer na frente de uma ação."""
+
+    def registrar(page):
+        try:
+            page.add_locator_handler(page.locator(AVISO_CONFIRMAR_EMAIL), _fechar_aviso_email)
+        except Exception:
+            pass
+
+    for page in ctx.pages:
+        registrar(page)
+    ctx.on("page", registrar)
+
+
 def tem_credenciais():
     return bool(config.ENV.get("login") and config.ENV.get("password"))
 
@@ -228,6 +265,7 @@ def _abrir(playwright, headless=True, login_automatico=False, _sem_janela_tentad
         viewport={"width": 1500, "height": 900},
         accept_downloads=True,
     )
+    dispensar_avisos(ctx)
     page = ctx.new_page()
     # O PowerCRM (ou a Cloudflare na frente dele) às vezes demora mais de 30 s para abrir (01/12/2026 08:52):
     # tenta 3 vezes antes de dar erro no card. Cada tentativa numa aba nova: repetir o goto na mesma aba, com a
