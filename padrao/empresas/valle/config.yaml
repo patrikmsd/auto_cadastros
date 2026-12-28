@@ -45,7 +45,7 @@ analistas:
   # tags de analista que existem no CRM da Valle (16/12/2026): GEOVANNA ALVES e ESTER SENA são os nomes de lá
   nomes: [JEFFERSON, PAMMELA, MARIA CLARA, GEOVANNA ALVES, SILVIA, CINTIA, THAYNA, HELOISE, BARBARA, CARINA,
           AMANDA, VITORIA, ESTER SENA]
-  liberadas: [BARBARA, CINTIA]
+  liberadas: [BARBARA, CINTIA, SILVIA, AMANDA, VITORIA]
 
 regras:
   versao: "2026-12-15"

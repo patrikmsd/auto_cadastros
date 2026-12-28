@@ -103,7 +103,7 @@ NOMES_ANALISTAS = [
 ]
 # O assistente (automático e pedido) só analisa card com tag de analista liberada. Card sem tag ou
 # com tag de outra analista é pulado. Fixo no código (o .env analistas_liberadas não é mais lido). Demo e lote não usam.
-ANALISTAS_LIBERADAS = {"BARBARA", "CINTIA"}
+ANALISTAS_LIBERADAS = {"BARBARA", "CINTIA", "SILVIA", "AMANDA", "VITORIA"}
 
 # Pedido MANUAL de quem está aqui (nome da chave do analista no servidor) abre qualquer card, com ou sem tag de
 # analista: é quem testa o robô (pedido do Patrik em 16/12/2026). O robô continua só lendo o CRM. Não vale para a
