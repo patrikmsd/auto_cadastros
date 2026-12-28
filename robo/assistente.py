@@ -1241,7 +1241,7 @@ def _proximo_automatico():
     AUTO["lista"] = [{k: c.get(k) for k in ("codigo", "placa", "veiculo", "analistas", "vistoria")} for c in cards]
     AUTO.update(pendentes=novos, ultima_lista=time.time(), na_lista=len(cards), novos=len(novos), erro="",
                 proxima=time.time() + INTERVALO_AUTO)  # com novos, a hora certa é marcada quando o lote acabar
-    print(f"{datetime.now():%H:%M:%S} · análise automática: {len(cards)} card(s) no filtro, {len(livres)} com a tag ({", ".join(sorted(config.ANALISTAS_LIBERADAS)) or "nenhuma"}), "
+    print(f"{datetime.now():%H:%M:%S} · análise automática: {len(cards)} card(s) no filtro, {len(livres)} com a tag ({', '.join(sorted(config.ANALISTAS_LIBERADAS)) or 'nenhuma'}), "
           f"{len(novos)} novo(s) para analisar")
     return _proximo_automatico() if novos and not FILA.analista_esperando() else None  # analista esperando vai primeiro
 
@@ -1983,9 +1983,14 @@ def main():
     servidor = ThreadingHTTPServer(("0.0.0.0" if rede else "127.0.0.1", args.porta), Pedido)
     threading.Thread(target=_despachante, daemon=True, name="despachante").start()
     threading.Thread(target=_faixa_automatica, daemon=True, name="automatico").start()
+    from . import limpeza
+
+    dias_limpeza = limpeza.ligar_automatico()  # limpeza_dias= no .env: apaga fotos/documentos antigos uma vez por dia
     print(f"Assistente da {config.EMPRESA_VISUAL['nome']} em http://127.0.0.1:{args.porta} · SÓ LEITURA no CRM · Ctrl+C para encerrar")
     print(f"   saída em {config.PASTA_SAIDA} · regras: {config.ENV.get('regras_fonte', 'auto')} · analistas liberadas: "
           f"{', '.join(sorted(config.ANALISTAS_LIBERADAS)) or 'nenhuma'}")
+    print("   limpeza de fotos e documentos: " + (f"os com mais de {dias_limpeza} dias, uma vez por dia" if dias_limpeza
+          else "desligada (limpeza_dias= no .env)"))
     if rede:
         print("Na rede: " + (" · ".join(f"http://{ip}:{args.porta}" for ip in ips_da_rede()) or "(IP não encontrado)"))
         print(f"   {len(analistas())} analista(s) com chave · crie na administração ou com --nova-chave \"Nome\"")

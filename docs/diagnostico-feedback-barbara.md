@@ -1,6 +1,6 @@
 # Diagnóstico do feedback da Barbara (26 casos)
 
-Data: 27/11/2026. Fonte: `feedback-barbara.txt` (raiz do projeto). Nada de código mudou nesta etapa.
+Data: 27/11/2026. Fonte: `feedback-barbara.txt` (nesta mesma pasta `docs/`). Nada de código mudou nesta etapa.
 
 Limitação: só o card ROP8F19 (`JE8xVn8QEz`) tem resultado gravado no PC de desenvolvimento (`robo/saida/assistente/20261118-152741-JE8xVn8QEz`).
 Os outros cards estão só no servidor Ubuntu. Onde a confiança é média ou baixa, falta o `resultado.json`/`documentos_ia.json`/`fipe.json` daquele card.

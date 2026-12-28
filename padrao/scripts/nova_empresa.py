@@ -65,7 +65,7 @@ def main():
             linha = f"  apelidos: [{nome.split()[0].upper()}]"
         linhas.append(linha)
     if partir:
-        linhas += ["", f"  # Ponto de partida do formulário: as abas saem preenchidas com as linhas de",
+        linhas += ["", "  # Ponto de partida do formulário: as abas saem preenchidas com as linhas de",
                    f"  # {partir} para o gestor corrigir só o que difere. NÃO é herança: nenhum dado é",
                    f"  # lido da pasta de {partir}, e o que voltar preenchido vira CSV desta empresa.",
                    f"  partir_de: {partir}"]
@@ -80,7 +80,7 @@ def main():
     print(f"criado {destino}")
     print(f"  config.yaml com nome \"{nome}\"" + (f" e ponto de partida {partir}" if partir else ""))
     print(f"  {len(criados)} CSV vazios para preencher: {', '.join(criados)}")
-    print(f"\nPróximo passo: gerar o formulário para o gestor"
+    print("\nPróximo passo: gerar o formulário para o gestor"
           + (f" (já com as linhas de {partir} para revisar)" if partir else "") + "\n"
           f"  python -I scripts/formulario_empresa.py {pasta_empresas} {slug} FORMULARIO-{slug.upper()}.xlsx\n"
           f"e, depois de preenchido e importado, conferir com\n"

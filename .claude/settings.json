@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(awk '/^def propor_preenchimento/,/^def [a-z_]+\\\\\\(/' robo/demo.py)"
+    ]
+  }
+}

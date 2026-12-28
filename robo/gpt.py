@@ -19,13 +19,13 @@ TENTATIVAS = 4  # erro passageiro (limite de uso, servidor da OpenAI, rede): ten
 PASSAGEIROS = (408, 409, 429, 500, 502, 503, 504)
 
 
-def _enviar(tarefa, corpo):
+def _enviar(tarefa, corpo, espera=300):
     req = urllib.request.Request("https://api.openai.com/v1/chat/completions", data=json.dumps(corpo).encode(),
                                  headers={"Authorization": f"Bearer {config.ENV.get('api_gpt', '')}",
                                           "Content-Type": "application/json"})
     for tentativa in range(1, TENTATIVAS + 1):
         try:
-            with urllib.request.urlopen(req, timeout=300) as r:
+            with urllib.request.urlopen(req, timeout=espera) as r:
                 resposta = json.loads(r.read())
             break
         except urllib.error.HTTPError as e:
@@ -48,7 +48,7 @@ def _enviar(tarefa, corpo):
     return json.loads(resposta["choices"][0]["message"]["content"])
 
 
-def perguntar_gpt_json(tarefa, sistema, conteudo, esquema, modelo=None, esforco=None):
+def perguntar_gpt_json(tarefa, sistema, conteudo, esquema, modelo=None, esforco=None, espera=300):
     """Instrução fixa (sistema) + pergunta → dict no formato do esquema. A OpenAI reaproveita sozinha o começo
     repetido do prompt (cache automático acima de 1.024 tokens), por isso as regras vêm sempre primeiro e iguais."""
     corpo = {"model": modelo or MODELO,
@@ -56,7 +56,7 @@ def perguntar_gpt_json(tarefa, sistema, conteudo, esquema, modelo=None, esforco=
              "response_format": {"type": "json_schema", "json_schema": {"name": "resposta", "schema": esquema, "strict": False}}}
     if esforco:
         corpo["reasoning_effort"] = esforco
-    return _enviar(tarefa, corpo)
+    return _enviar(tarefa, corpo, espera)
 
 
 def _imagem_para_ia(img):

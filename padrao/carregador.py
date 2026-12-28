@@ -16,7 +16,6 @@ Cada empresa tem os dados dela: nenhum bloco é lido da pasta de outra empresa. 
 config.yaml só diz de qual empresa o formulário sai pré-preenchido e com quem comparar no relatório.
 """
 import csv
-import json
 import re
 import sqlite3
 import sys

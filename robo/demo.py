@@ -31,7 +31,7 @@ from playwright.sync_api import sync_playwright
 
 from . import analisar_fotos, config, custo_ia, decidir_tabela, fipe, gpt, incertezas, painel, regras
 from .conferir import ICONE, NOMES, escrever_relatorio, itens_da_ia, situacao
-from .explorar import buscar_card, gravar_rede, ler_card, modal_visivel, nova_saida, salvar
+from .explorar import buscar_card, gravar_rede, ler_card, nova_saida, salvar
 from .sessao import BLOQUEADOS, abrir, proteger
 
 CARD_TESTE = "62qVR7BlEy"
