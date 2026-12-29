@@ -454,6 +454,8 @@ def montar(pasta_card, r, codigo, segundos=None, custo=None):
     checagem = validar_docs.checar(docs, linhas_de, no_card, regras.data_do_card(card))
 
     avisos, fotos_ia = list(docs["avisos"]), docs["_fotos"]
+    avisos += [f"o anexo '{x['arquivo']}' (aba {x['aba']}) {x['motivo']}: o robô não leu, confira no card"
+               for x in _ler_json(pasta_card / "anexos_nao_lidos.json") or []]
     fonte = lambda doc: f"{fotos_ia[doc]} (IA {gpt.MODELO})" if doc in fotos_ia else f"nenhum documento ({doc} não enviado)"
     sem = lambda doc: "" if doc in fotos_ia else f"não encontrado em nenhum documento: {doc} não foi enviado"
     digitos = lambda a, b: so_digitos(a) == so_digitos(b)

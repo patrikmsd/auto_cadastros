@@ -209,11 +209,14 @@ ANEXOS_FILEPOND = {  # aba → (lista na rede, endereço de download, prefixo do
 }
 
 
-def baixar_anexos_cotacao(ctx, rede, pasta_fotos, inicio, aba="Cotações"):
+def baixar_anexos_cotacao(ctx, rede, pasta_fotos, inicio, aba="Cotações", nao_lidos=None):
     """Anexos das abas Cotações e Contato (FilePond): a lista vem em fetchQuotationAttachment / fetchAssociatedAttachment
     (nome em "text") e cada arquivo baixa por GET em /vwAttQttn ou /vwAttAssc, o mesmo endereço que a tela usa.
     Imagem da cotação fica no servidor com ".jpg" a mais no nome.
-    PDF: o original fica na pasta (fora do índice) e cada página entra no índice como imagem."""
+    PDF: o original fica na pasta (fora do índice) e cada página entra no índice como imagem.
+    PDF que não abre (com senha ou estragado) não derruba o card: fica fora do índice e o motivo vai para `nao_lidos`."""
+    import pypdfium2 as pdfium
+
     lista, endereco, prefixo = ANEXOS_FILEPOND[aba]
     indice = []
     for r in rede:
@@ -235,7 +238,14 @@ def baixar_anexos_cotacao(ctx, rede, pasta_fotos, inicio, aba="Cotações"):
             base, rotulo = nome_arquivo(Path(nome).stem), f"Anexo ({aba}): {nome}"
             if corpo[:5] == b"%PDF-":
                 (pasta_fotos / f"{prefixo}_{base}.pdf").write_bytes(corpo)
-                paginas = pdf_em_imagens(corpo)
+                try:
+                    paginas = pdf_em_imagens(corpo)
+                except pdfium.PdfiumError as erro:
+                    motivo = "está protegido por senha" if "password" in str(erro).lower() else "não abre (arquivo estragado)"
+                    print(f"   ⚠️  anexo PDF {motivo}, não foi lido: {nome} ({aba})")
+                    if nao_lidos is not None:
+                        nao_lidos.append({"arquivo": nome, "aba": aba, "motivo": motivo})
+                    continue
                 for n, jpg in enumerate(paginas, 1):
                     inicio += 1
                     arquivo = f"{inicio:02d}_anexo_{prefixo}_{base}_p{n}.jpg"
@@ -306,8 +316,10 @@ def ler_card(page, ctx, alvo, pasta, rede, busca=None, liberadas=False, ignorar_
         (pasta_fotos / arquivo).write_bytes(resp.body())
         indice.append({"arquivo": arquivo, "rotulo": foto["rotulo"]})
     indice += baixar_anexos(ctx, rede, pasta_fotos, len(indice))
-    indice += baixar_anexos_cotacao(ctx, rede, pasta_fotos, len(indice))
-    indice += baixar_anexos_cotacao(ctx, rede, pasta_fotos, len(indice), aba="Contato")
+    nao_lidos = []
+    indice += baixar_anexos_cotacao(ctx, rede, pasta_fotos, len(indice), nao_lidos=nao_lidos)
+    indice += baixar_anexos_cotacao(ctx, rede, pasta_fotos, len(indice), aba="Contato", nao_lidos=nao_lidos)
+    salvar(pasta, "anexos_nao_lidos.json", nao_lidos)  # o assistente avisa o analista
     salvar(pasta_fotos, "fotos.json", indice)
     salvar(pasta, "rede_json.json", rede)
     return pasta_fotos, len(indice)
